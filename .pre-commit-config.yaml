@@ -1,0 +1,26 @@
+repos:
+  - repo: local
+    hooks:
+      - id: pytest-check
+        name: pytest-check
+        entry: bash -c 'python -m pytest abides-markets/tests'
+        language: system
+
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v2.3.0
+    hooks:
+      # Simply check whether the files parse as valid python.
+      # - id: check-ast
+      # Ensures that a file is either empty, or ends with one newline.
+      # - id: end-of-file-fixer
+      # This hook trims trailing whitespace.
+      # - id: trailing-whitespace
+      # Don't commit to branch.
+      - id: no-commit-to-branch
+        args: ['--branch', 'master']
+
+  # - repo: https://github.com/psf/black
+  #   rev: 19.3b0
+  #   hooks:
+  #     Black: The uncompromising Python code formatter.
+  #     - id: black
