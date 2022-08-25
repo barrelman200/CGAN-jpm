@@ -926,10 +926,9 @@ class ExchangeAgent(FinancialAgent):
         #            data_sub.lookback,
         #        )
         #    )
-
         elif isinstance(data_sub, self.TransactedVolDataSubscription):
             if (
-                type(data_sub) == float or data_sub.lookback.isnumeric()
+                type(data_sub.lookback) != str or data_sub.lookback.isnumeric()
             ):  # we assume to use a lookback ticks
                 # TODO: change in the future
                 bid_volume = np.sum(
