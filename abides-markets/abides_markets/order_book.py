@@ -644,8 +644,16 @@ class OrderBook:
     def append_book_log2(self):
         row = {
             "QuoteTime": self.owner.current_time,
-            "bids": np.array(self.get_l2_bid_data(depth=self.owner.book_log_depth, number_orders=False)),
-            "asks": np.array(self.get_l2_ask_data(depth=self.owner.book_log_depth, number_orders=False)),
+            "bids": np.array(
+                self.get_l2_bid_data(
+                    depth=self.owner.book_log_depth, number_orders=False
+                )
+            ),
+            "asks": np.array(
+                self.get_l2_ask_data(
+                    depth=self.owner.book_log_depth, number_orders=False
+                )
+            ),
         }
         # if (row["bids"][0][0]>=row["asks"][0][0]): print("WARNING: THIS IS A REAL PROBLEM: an order book contains bids and asks at the same quote price!")
         self.book_log2.append(row)
@@ -670,7 +678,9 @@ class OrderBook:
             index += 1
         return self.asks[index].price, self.asks[index].total_quantity
 
-    def get_l2_bid_data(self, depth: int = sys.maxsize, number_orders: bool = False) -> Union[List[Tuple[int, int]],List[Tuple[int, int, int]]]:
+    def get_l2_bid_data(
+        self, depth: int = sys.maxsize, number_orders: bool = False
+    ) -> Union[List[Tuple[int, int]], List[Tuple[int, int, int]]]:
         """Returns the price and total quantity of all limit orders on the bid side.
 
         Arguments:
@@ -687,7 +697,11 @@ class OrderBook:
                 filter(
                     lambda x: x[1] > 0,
                     [
-                        (price_level.price, price_level.total_quantity, price_level.number_orders)
+                        (
+                            price_level.price,
+                            price_level.total_quantity,
+                            price_level.number_orders,
+                        )
                         for price_level in self.bids[:depth]
                     ],
                 )
@@ -703,7 +717,9 @@ class OrderBook:
                 )
             )
 
-    def get_l2_ask_data(self, depth: int = sys.maxsize, number_orders: bool = False) -> Union[List[Tuple[int, int]],List[Tuple[int, int, int]]]:
+    def get_l2_ask_data(
+        self, depth: int = sys.maxsize, number_orders: bool = False
+    ) -> Union[List[Tuple[int, int]], List[Tuple[int, int, int]]]:
         """Returns the price and total quantity of all limit orders on the ask side.
 
         Arguments:
@@ -720,7 +736,11 @@ class OrderBook:
                 filter(
                     lambda x: x[1] > 0,
                     [
-                        (price_level.price, price_level.total_quantity, price_level.number_orders)
+                        (
+                            price_level.price,
+                            price_level.total_quantity,
+                            price_level.number_orders,
+                        )
                         for price_level in self.asks[:depth]
                     ],
                 )
@@ -870,7 +890,8 @@ class OrderBook:
                     [
                         -1 + np.arange(lowestprice, lowestprice - npad, -1, dtype=int),
                         np.zeros(npad, dtype=int),
-                    ] + ([ np.zeros(npad, dtype=int) ] if number_orders else [])
+                    ]
+                    + ([np.zeros(npad, dtype=int)] if number_orders else [])
                 )
             )
             if len(pad.shape) == 1:
@@ -893,7 +914,8 @@ class OrderBook:
                     [
                         1 + np.arange(highestprice, highestprice + npad, 1, dtype=int),
                         np.zeros(npad, dtype=int),
-                    ] + ([ np.zeros(npad, dtype=int) ] if number_orders else [])
+                    ]
+                    + ([np.zeros(npad, dtype=int)] if number_orders else [])
                 )
             )
             if len(pad.shape) == 1:
@@ -905,8 +927,20 @@ class OrderBook:
         ncolumns = 3 if number_orders else 2
         for x in self.book_log2:
             times.append(x["QuoteTime"])
-            bids.append(self.bids_padding( x["bids"][:,:ncolumns] if len(x["bids"])>0 else x["bids"], nlevels, number_orders ) )
-            asks.append(self.asks_padding( x["asks"][:,:ncolumns] if len(x["asks"])>0 else x["asks"], nlevels, number_orders ) )
+            bids.append(
+                self.bids_padding(
+                    x["bids"][:, :ncolumns] if len(x["bids"]) > 0 else x["bids"],
+                    nlevels,
+                    number_orders,
+                )
+            )
+            asks.append(
+                self.asks_padding(
+                    x["asks"][:, :ncolumns] if len(x["asks"]) > 0 else x["asks"],
+                    nlevels,
+                    number_orders,
+                )
+            )
         bids = np.array(bids)
         asks = np.array(asks)
         times = np.array(times)

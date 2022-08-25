@@ -7,7 +7,7 @@ import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
 
-from tqdm import tqdm 
+from tqdm import tqdm
 
 from abides_core.utils import datetime_str_to_ns
 from scripts.ganworldagent.worldmodel_evaluation import *
@@ -35,7 +35,7 @@ def load_lob_data(ticker, date, lob_path, only_message=False, price_div=100):
     # load messages
     msg_filename = lob_path + MGS_LOB_FILE.format(ticker, date)
     msg_data = pd.read_csv(msg_filename)
-    msg_data.columns = LOB_MSG_COLUMNS[:len(msg_data.columns)]
+    msg_data.columns = LOB_MSG_COLUMNS[: len(msg_data.columns)]
     msg_data["Price"] = (msg_data["Price"] / price_div).astype(int)
 
     # if we want just the messages
@@ -57,9 +57,9 @@ def load_lob_data(ticker, date, lob_path, only_message=False, price_div=100):
     orderbook_data[price_cols] = (orderbook_data[price_cols] / price_div).astype(int)
 
     # random sample ( just for fast testing )
-    # len_sample = len(msg_data) // 20 
+    # len_sample = len(msg_data) // 20
     # msg_data, orderbook_data = msg_data.sample(len_sample, random_state=1), orderbook_data.sample(len_sample, random_state=1)
-    
+
     return msg_data, orderbook_data
 
 
@@ -196,9 +196,11 @@ def test_lobster_data(filename):
     plt.savefig(filename.replace(".pickle", ".png"))
 
 
-def convert_and_test_stocks(tickers, dates, lobster_data_path, save_path, final_test=True):
+def convert_and_test_stocks(
+    tickers, dates, lobster_data_path, save_path, final_test=True
+):
     """load, convert, save and test the lobster data to our format."""
-    for ticker, date in tqdm(zip(tickers*len(dates), dates)):
+    for ticker, date in tqdm(zip(tickers * len(dates), dates)):
         lob_path = lobster_data_path + ticker + "/"
 
         datetime = pd.to_datetime(date, format="%Y%m%d")
@@ -209,9 +211,9 @@ def convert_and_test_stocks(tickers, dates, lobster_data_path, save_path, final_
         out_data = lobster_to_replay_data_format(ticker, msg, orb, date)
 
         ## save in a pickle format
-        outfile = save_path + f'{date}/'
+        outfile = save_path + f"{date}/"
         os.makedirs(outfile, exist_ok=True)
-        outfile += f'{ticker}.pickle'
+        outfile += f"{ticker}.pickle"
         with open(
             outfile,
             "wb",
@@ -229,6 +231,5 @@ if __name__ == "__main__":
     lobster_data_path = config.RAW_LOBSTER_DATA
     save_path = config.L3_DATA_PATH
     dates = config.AVAILABLE_DATES
-    
+
     convert_and_test_stocks(tickers, dates, lobster_data_path, save_path)
-    

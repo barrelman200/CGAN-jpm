@@ -1,5 +1,6 @@
-import pandas as pd 
-import numpy as np 
+import pandas as pd
+import numpy as np
+
 
 def kdb_lj(left, right, **merge_args):
     left = left.copy()
@@ -29,6 +30,7 @@ def update_more_cols(full_df_old, dfi_old, dfi_new):
     full_df_old = pd.concat([rest, dfi_new])
     full_df_old = full_df_old.loc[orig_index]
     return full_df_old
+
 
 def enrich_cancellations_orig(stream_df):
     stream_df = stream_df.copy().reset_index()
@@ -89,7 +91,6 @@ def enrich_replace_orig(stream_df):
     return stream_df
 
 
-
 def enrich_replace_orig(stream_df):
     stream_df = stream_df.copy().reset_index()
     origins_add = stream_df[stream_df.TYPE.isin(["ADD_LIMIT_ORDER"])][
@@ -122,4 +123,3 @@ def enrich_replace_orig(stream_df):
     stream_df = stream_df.drop(["index"], axis=1)
     stream_df = update_more_cols(stream_df, replace, replace_enriched)
     return stream_df
-    

@@ -293,7 +293,7 @@ class TransactedVolDataMsg(MarketDataMsg):
         exchange_ts: The time that the message was sent from the exchange.
         bid_volume: The total transacted volume of bid orders for the given lookback period.
         ask_volume: The total transacted volume of ask orders for the given lookback period.
-        lookback(str): The lookback period for which we compute the volumes (e.g., 00:05:00) 
+        lookback(str): The lookback period for which we compute the volumes (e.g., 00:05:00)
     """
 
     # Inherited Fields:
@@ -302,7 +302,7 @@ class TransactedVolDataMsg(MarketDataMsg):
     # exchange_ts: NanosecondTime
     bid_volume: int
     ask_volume: int
-    lookback : str
+    lookback: str
 
 
 @dataclass

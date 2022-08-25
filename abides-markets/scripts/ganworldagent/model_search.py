@@ -9,38 +9,48 @@ def setup_ticker(ticker):
     config.TICKER = ticker
 
 
-def add_plots(ticker: str, stock_data: dict, tex_main_body: str, add_volumes: bool, add_spread: bool, nlevels: int,
-              title: str, report_dir_raw: str, start_time: str, end_time: str):
-    """ The method is reponsable to add the plots for the multimodal evaluation
+def add_plots(
+    ticker: str,
+    stock_data: dict,
+    tex_main_body: str,
+    add_volumes: bool,
+    add_spread: bool,
+    nlevels: int,
+    title: str,
+    report_dir_raw: str,
+    start_time: str,
+    end_time: str,
+):
+    """The method is reponsable to add the plots for the multimodal evaluation
 
-        tex_main_body : where append the results 
+    tex_main_body : where append the results
     """
     body_d = ""
 
     # remove column to deal with multiple dates / seed togheter
     stock_data_keys = list(stock_data.keys())
-    stock_data = {i: stock_data[stock_data_keys[i]]
-                  for i in range(len(stock_data_keys))}
+    stock_data = {
+        i: stock_data[stock_data_keys[i]] for i in range(len(stock_data_keys))
+    }
 
-    fig, axs = plt.subplots(ncols=add_volumes + add_spread + 1,
-                            figsize=(12 + 3 * (add_volumes + add_spread), 8))
+    fig, axs = plt.subplots(
+        ncols=add_volumes + add_spread + 1,
+        figsize=(12 + 3 * (add_volumes + add_spread), 8),
+    )
 
     for k, v in stock_data.items():
         wa_l1mid = uniformize_time_minute(L1_to_mid(v["L1"]))
         wa_l1mid["mid"] = wa_l1mid["mid"] / wa_l1mid.iloc[0]["mid"]
         axs[0].plot(wa_l1mid.index, wa_l1mid["mid"].values, alpha=0.5, label=k)
 
-    time_mesh = np.arange(str_to_ns(start_time),
-                          str_to_ns(end_time), 1e9 * 60 * 15)
+    time_mesh = np.arange(str_to_ns(start_time), str_to_ns(end_time), 1e9 * 60 * 15)
     axs[0].set_xticks(time_mesh)
     axs[0].set_xticklabels([fmt_ts(time).split(" ")[1] for time in time_mesh])
     axs[0].tick_params(axis="x", rotation=60)
     axs[0].legend()
     axs[0].set_xlim(str_to_ns("09:30:00"), str_to_ns(end_time))
     axs[0].grid()
-    axs[0].set_title(
-        f"Mid-prices of world-agent {ticker} - {title}"
-    )
+    axs[0].set_title(f"Mid-prices of world-agent {ticker} - {title}")
     axs[0].set_xlabel("Time (sec)")
     axs[0].set_ylabel("Mid-price (cents)")
 
@@ -48,15 +58,21 @@ def add_plots(ticker: str, stock_data: dict, tex_main_body: str, add_volumes: bo
         vol_levels = apply_dict(stock_data, level_volumes)
         vol_levels = concatenate_dict_df(vol_levels, "seed")
         visualize_profile_volume_5(
-            vol_levels, axs[1], timestep_size_ns=1*60*1e9, nlevels=nlevels, aggregation_key="seed")
+            vol_levels,
+            axs[1],
+            timestep_size_ns=1 * 60 * 1e9,
+            nlevels=nlevels,
+            aggregation_key="seed",
+        )
         axs[1].set_title("Avg Volumes")
         finalize_series(axs[1], start_time, end_time)
 
     if add_spread:
         spread_data = apply_dict(stock_data, spread)
         spread_data = concatenate_dict_df(spread_data, "seed")
-        visualize_spread(spread_data, axs[2], timestep_size_ns=1 *
-                         60*1e9, aggregation_key="seed")
+        visualize_spread(
+            spread_data, axs[2], timestep_size_ns=1 * 60 * 1e9, aggregation_key="seed"
+        )
         axs[2].set_title("Spread")
         finalize_series(axs[2], start_time, end_time)
 
@@ -64,12 +80,22 @@ def add_plots(ticker: str, stock_data: dict, tex_main_body: str, add_volumes: bo
     return tex_main_body + tex.sectionify(f"Plots for {title}", body_d, depth=2)
 
 
-def multimodel_evaluation(dates_and_seeds, worldagent_version, start_time="09:30:00", end_time="15:15:00",
-                          gan_model_epochs=[], add_volumes=False, add_spread=False, nlevels=5, report_suffix="model_search/",
-                          synthetic_path=None, report_dir=None):
+def multimodel_evaluation(
+    dates_and_seeds,
+    worldagent_version,
+    start_time="09:30:00",
+    end_time="15:15:00",
+    gan_model_epochs=[],
+    add_volumes=False,
+    add_spread=False,
+    nlevels=5,
+    report_suffix="model_search/",
+    synthetic_path=None,
+    report_dir=None,
+):
     """
 
-    add_volumes : bool allows to plot the volumes along the mid-price, to have a more clear view of the produced synthetic data. 
+    add_volumes : bool allows to plot the volumes along the mid-price, to have a more clear view of the produced synthetic data.
     """
     #########################
     ## report and plotting ##
@@ -77,7 +103,8 @@ def multimodel_evaluation(dates_and_seeds, worldagent_version, start_time="09:30
     ticker = config.TICKER
     template = tex.get_template_base(author=config.AUTHOR)
     template = tex.template_insert_title(
-        template, f"GAN World Agent {worldagent_version} experiments - diversity")
+        template, f"GAN World Agent {worldagent_version} experiments - diversity"
+    )
     body = ""
 
     if report_dir is None:
@@ -90,7 +117,8 @@ def multimodel_evaluation(dates_and_seeds, worldagent_version, start_time="09:30
     ticker = config.TICKER
     template = tex.get_template_base(author=config.AUTHOR)
     template = tex.template_insert_title(
-        template, f"GAN World Agent {worldagent_version} experiments - diversity")
+        template, f"GAN World Agent {worldagent_version} experiments - diversity"
+    )
     body = ""
 
     #### LOAD real data ####
@@ -100,7 +128,7 @@ def multimodel_evaluation(dates_and_seeds, worldagent_version, start_time="09:30
     dates = set([x[0] for x in dates_and_seeds])
     seeds = set([x[1] for x in dates_and_seeds])
     for d in dates:
-        with open(l3_data_path + f'{d}/{ticker}.pickle', 'rb') as handle:
+        with open(l3_data_path + f"{d}/{ticker}.pickle", "rb") as handle:
             result_dict = pickle.load(handle)
             data_dict_real[d] = result_dict["data"]
 
@@ -113,8 +141,18 @@ def multimodel_evaluation(dates_and_seeds, worldagent_version, start_time="09:30
 
     body_1 = ""
 
-    body_1 = add_plots(ticker, data_dict_real, body_1, add_volumes, add_spread, nlevels,
-                       "Real data", report_dir_raw, start_time, end_time)
+    body_1 = add_plots(
+        ticker,
+        data_dict_real,
+        body_1,
+        add_volumes,
+        add_spread,
+        nlevels,
+        "Real data",
+        report_dir_raw,
+        start_time,
+        end_time,
+    )
 
     for gan_model_epoch in gan_model_epochs:
         ##### processing synthetic data #####
@@ -122,16 +160,30 @@ def multimodel_evaluation(dates_and_seeds, worldagent_version, start_time="09:30
         data_dict_synthetic = {}
 
         for date_seed in dates_and_seeds:
-            with open(f'{synthetic_path}/{ticker}/{date_seed[0]}_seed{date_seed[1]}_{gan_model_epoch}.pickle', 'rb') as handle:
+            with open(
+                f"{synthetic_path}/{ticker}/{date_seed[0]}_seed{date_seed[1]}_{gan_model_epoch}.pickle",
+                "rb",
+            ) as handle:
                 result_dict = pickle.load(handle)
                 data_dict_synthetic[date_seed] = result_dict["data"]
 
         for k, v in data_dict_synthetic.items():
             data_dict_synthetic[k] = restrict_data_mkt_hours(
-                v, start_time=start_time, end_time=end_time)
+                v, start_time=start_time, end_time=end_time
+            )
 
-        body_1 = add_plots(ticker, data_dict_synthetic, body_1, add_volumes, add_spread, nlevels,
-                           f"Synthetic Epoch: {gan_model_epoch}", report_dir_raw, start_time, end_time)
+        body_1 = add_plots(
+            ticker,
+            data_dict_synthetic,
+            body_1,
+            add_volumes,
+            add_spread,
+            nlevels,
+            f"Synthetic Epoch: {gan_model_epoch}",
+            report_dir_raw,
+            start_time,
+            end_time,
+        )
 
     body += tex.sectionify(
         f"World agent model search for dates: {dates} and seeds : {seeds}",
@@ -149,11 +201,22 @@ def multimodel_evaluation(dates_and_seeds, worldagent_version, start_time="09:30
 
 if __name__ == "__main__":
     # all available dates
-    all_dates = ['20210119', '20210120', '20210111',
-                 '20210106', '20210115', '20210122',
-                 '20210104', '20210113', '20210108',
-                 '20210121', '20210112', '20210107',
-                 '20210105', '20210114']
+    all_dates = [
+        "20210119",
+        "20210120",
+        "20210111",
+        "20210106",
+        "20210115",
+        "20210122",
+        "20210104",
+        "20210113",
+        "20210108",
+        "20210121",
+        "20210112",
+        "20210107",
+        "20210105",
+        "20210114",
+    ]
 
     # NOTE the gan version should be "gan-{folder with the agent)"
     # gan-v2 is the gan that is inside: abides_markets.agents.gan.v2.worldagent_vgan import GANWorldAgent as WorldAgent
@@ -166,13 +229,14 @@ if __name__ == "__main__":
 
     ### GET TICKER ###
     import sys
+
     if len(sys.argv) > 1:
         ticker = sys.argv[1]
         setup_ticker(ticker)
     ### Ticker setup ends ###
 
     seeds = [99]  # , 13]
-    dates = [('20210119'), ('20210115')]
+    dates = [("20210119"), ("20210115")]
     dates_and_seeds = [(dates[0], s) for s in seeds]
     gan_model_epochs = range(5, 30, 5)
 
@@ -181,13 +245,24 @@ if __name__ == "__main__":
         for gan_model_epoch in tqdm(gan_model_epochs):
             print("Generation...", gan_model_epoch)
             try:
-                gsd.generate_synthetic_data(dates_and_seeds, worldagent_version=worldagent_version,
-                                            num_cpus=num_cpus, end_time=end_time, gan_model_epoch=gan_model_epoch)
+                gsd.generate_synthetic_data(
+                    dates_and_seeds,
+                    worldagent_version=worldagent_version,
+                    num_cpus=num_cpus,
+                    end_time=end_time,
+                    gan_model_epoch=gan_model_epoch,
+                )
                 succeded_epochs += [gan_model_epoch]
             except Exception as e:
                 print(e)
                 print("FAILED:", gan_model_epoch)
 
     # note: code change, not retested.
-    multimodel_evaluation(dates_and_seeds, worldagent_version, end_time=end_time,
-                          gan_model_epochs=succeded_epochs, add_volumes=True, add_spread=True)
+    multimodel_evaluation(
+        dates_and_seeds,
+        worldagent_version,
+        end_time=end_time,
+        gan_model_epochs=succeded_epochs,
+        add_volumes=True,
+        add_spread=True,
+    )

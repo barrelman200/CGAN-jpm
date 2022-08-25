@@ -19,12 +19,14 @@ def gamma_estimation(X):
     theta = (1 / N**2) * ((N * sxlogx) - (slogx * sx))
     return k, theta
 
+
 def action_times(data):
     stream = stream_enrich_l1(data)
     stream["dtime"] = stream["timestamp"].diff()
     return stream
 
-def fit_interrarival_times(data_path, ticker, output_dir): 
+
+def fit_interrarival_times(data_path, ticker, output_dir):
     dates = [
         x
         for x in os.listdir(data_path)
@@ -80,6 +82,8 @@ def fit_interrarival_times(data_path, ticker, output_dir):
 if __name__ == "__main__":
     input_data_path = "/home/ec2-user/project/abides-jpmc-private/efs/ITCH/replay"
     ticker = "AVXL"
-    fit_interrarival_times(input_data_path, ticker, output_dir="/home/ec2-user/worldagent_model_params/" + ticker + "/")
-
-
+    fit_interrarival_times(
+        input_data_path,
+        ticker,
+        output_dir="/home/ec2-user/worldagent_model_params/" + ticker + "/",
+    )

@@ -164,7 +164,7 @@ class ExchangeAgent(FinancialAgent):
         log_orders: bool = False,
         use_metric_tracker: bool = True,
         log_cancel_queue_position: bool = False,
-        log_transactions : bool = True,  # needed for gan world agent
+        log_transactions: bool = True,  # needed for gan world agent
     ) -> None:
         super().__init__(id, name, type, random_state)
 
@@ -206,11 +206,11 @@ class ExchangeAgent(FinancialAgent):
 
         self.log_transactions = log_transactions
         if self.log_transactions:
-            self.market_bid_vol_last_transactions : Dict[str, []] = {
+            self.market_bid_vol_last_transactions: Dict[str, []] = {
                 symbol: [] for symbol in symbols
             }
 
-            self.market_ask_vol_last_transactions : Dict[str, []] = {
+            self.market_ask_vol_last_transactions: Dict[str, []] = {
                 symbol: [] for symbol in symbols
             }
 
@@ -233,18 +233,20 @@ class ExchangeAgent(FinancialAgent):
         self.market_close_price_subscriptions: List[int] = []
 
     def add_transaction_metric(self, message):
-        """ Load the transaction, in case of a market order it adds the quantity,
-            otherwise just add 0 as transaction 
+        """Load the transaction, in case of a market order it adds the quantity,
+        otherwise just add 0 as transaction
         """
         if self.log_transactions:
             if isinstance(message, OrderMsg):
                 if isinstance(message, MarketOrderMsg):
                     order = message.order
-                    bid_vol = order.quantity if order.side.is_bid() else 0 
-                    ask_vol = 0 if order.side.is_bid() else order.quantity 
+                    bid_vol = order.quantity if order.side.is_bid() else 0
+                    ask_vol = 0 if order.side.is_bid() else order.quantity
                     self.market_bid_vol_last_transactions[order.symbol].append(bid_vol)
                     self.market_ask_vol_last_transactions[order.symbol].append(ask_vol)
-                elif isinstance(message, ModifyOrderMsg) or isinstance(message, ReplaceOrderMsg):
+                elif isinstance(message, ModifyOrderMsg) or isinstance(
+                    message, ReplaceOrderMsg
+                ):
                     order = message.new_order
                     self.market_bid_vol_last_transactions[order.symbol].append(0)
                     self.market_ask_vol_last_transactions[order.symbol].append(0)
@@ -252,7 +254,6 @@ class ExchangeAgent(FinancialAgent):
                     order = message.order
                     self.market_bid_vol_last_transactions[order.symbol].append(0)
                     self.market_ask_vol_last_transactions[order.symbol].append(0)
-                                    
 
     def kernel_initializing(self, kernel: "Kernel") -> None:
         """
@@ -647,9 +648,17 @@ class ExchangeAgent(FinancialAgent):
                 )
 
             if str(lookback_period).isnumeric():  # we assume to use a lookback ticks
-                #TODO: change in the future 
-                bid_volume = np.sum(self.market_bid_vol_last_transactions[symbol][-int(lookback_period):])
-                ask_volume = np.sum(self.market_ask_vol_last_transactions[symbol][-int(lookback_period):])
+                # TODO: change in the future
+                bid_volume = np.sum(
+                    self.market_bid_vol_last_transactions[symbol][
+                        -int(lookback_period) :
+                    ]
+                )
+                ask_volume = np.sum(
+                    self.market_ask_vol_last_transactions[symbol][
+                        -int(lookback_period) :
+                    ]
+                )
             else:
                 bid_volume, ask_volume = self.order_books[symbol].get_transacted_volume(
                     lookback_period
@@ -776,7 +785,7 @@ class ExchangeAgent(FinancialAgent):
                 )
                 self.publish_order_book_data()
 
-        ### GAN queries 
+        ### GAN queries
         elif isinstance(message, QueryMarketSnapshotsMsg):
             symbol = message.symbol
             nlevels = message.nlevels
@@ -795,7 +804,9 @@ class ExchangeAgent(FinancialAgent):
             L3_itch = self.order_books[symbol].get_l3_itch()
             L1_snapshots = self.order_books[symbol].get_L1_snapshots()
             L2_snapshots = self.order_books[symbol].get_L2_snapshots(nlevels=nlevels)
-            cancellation_queue_positions = self.order_books[symbol].get_cancellation_queue_positions()
+            cancellation_queue_positions = self.order_books[
+                symbol
+            ].get_cancellation_queue_positions()
 
             self.send_message(
                 sender_id,
@@ -810,9 +821,8 @@ class ExchangeAgent(FinancialAgent):
                 ),
             )
 
-        # log transactions orderbook 
+        # log transactions orderbook
         self.add_transaction_metric(message)
-
 
     def publish_order_book_data(self) -> None:
         """
@@ -900,12 +910,12 @@ class ExchangeAgent(FinancialAgent):
                 )
             )
         # TODO: use this method for the exec_vol in history ticks
-        #elif isinstance(data_sub, self.ExecTransactedVolDataSubscription):  
-        #    
-        #    
+        # elif isinstance(data_sub, self.ExecTransactedVolDataSubscription):
+        #
+        #
         #    bid_volume = np.sum(self.market_bid_vol_last_transactions[message.symbol][-int(lookback_period):])
         #    ask_volume = np.sum(self.market_ask_vol_last_transactions[message.symbol][-int(lookback_period):])
-        #        
+        #
         #    messages.append(
         #        TransactedVolDataMsg(
         #            symbol,
@@ -918,10 +928,20 @@ class ExchangeAgent(FinancialAgent):
         #    )
 
         elif isinstance(data_sub, self.TransactedVolDataSubscription):
-            if data_sub.lookback.isnumeric():  # we assume to use a lookback ticks
-                #TODO: change in the future 
-                bid_volume = np.sum(self.market_bid_vol_last_transactions[symbol][-int(data_sub.lookback):])
-                ask_volume = np.sum(self.market_ask_vol_last_transactions[symbol][-int(data_sub.lookback):])
+            if (
+                type(data_sub) == float or data_sub.lookback.isnumeric()
+            ):  # we assume to use a lookback ticks
+                # TODO: change in the future
+                bid_volume = np.sum(
+                    self.market_bid_vol_last_transactions[symbol][
+                        -int(data_sub.lookback) :
+                    ]
+                )
+                ask_volume = np.sum(
+                    self.market_ask_vol_last_transactions[symbol][
+                        -int(data_sub.lookback) :
+                    ]
+                )
             else:
                 bid_volume, ask_volume = book.get_transacted_volume(data_sub.lookback)
             messages.append(

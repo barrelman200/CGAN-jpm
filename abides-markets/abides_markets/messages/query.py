@@ -1,4 +1,4 @@
-import pandas as pd 
+import pandas as pd
 
 from abc import ABC
 from dataclasses import dataclass
@@ -81,7 +81,7 @@ class QueryTransactedVolResponseMsg(QueryResponseMsg):
     # mkt_closed: bool
     bid_volume: int
     ask_volume: int
-    lookback : str
+    lookback: str
 
 
 @dataclass
@@ -127,36 +127,37 @@ class QueryMarketSnapshotsMsg(QueryMsg):
 
     Attributes:
         Inherited Fields //
-        nlevels (int): The number of levels to get from L2 data 
+        nlevels (int): The number of levels to get from L2 data
     """
+
     # Inherited Fields:
     # symbol: str
-    nlevels : int = 20
+    nlevels: int = 20
 
 
 @dataclass
 class QueryMarketSnapshotsResponseMsg(QueryResponseMsg):
     """
 
-    This message returns the Market history/snapshots from the orderbook 
-    In particular, given a nlevels (int) this message contains the latest snapshots of the market:  
+    This message returns the Market history/snapshots from the orderbook
+    In particular, given a nlevels (int) this message contains the latest snapshots of the market:
         - L3_itch data (orders)
         - L1 data (best bid and ask)
-        - L2 data up to level N  
+        - L2 data up to level N
 
     Attributes:
         Inherited Fields //
-        L3_itch (dict): The L3_itch of the orderbook 
+        L3_itch (dict): The L3_itch of the orderbook
         L1_snapshots (dict): The L1 snapshots of the orderbook
         L2_snapshots (dict): The L2 snapshots of the orderbook
-        nlevels (int): The number of levels of L2 snapshots 
+        nlevels (int): The number of levels of L2 snapshots
     """
+
     # Inherited Fields:
     # symbol: str
     # mkt_closed: bool
-    L3_itch : dict 
-    L1_snapshots : dict 
-    L2_snapshots : dict
-    cancellation_queue_positions : pd.DataFrame 
-    nlevels : int
-    
+    L3_itch: dict
+    L1_snapshots: dict
+    L2_snapshots: dict
+    cancellation_queue_positions: pd.DataFrame
+    nlevels: int

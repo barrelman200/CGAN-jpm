@@ -3,6 +3,7 @@ from functools import reduce
 import numpy as np
 from matplotlib import pyplot as plt
 
+
 def mapl(*args, **kvargs):
     return list(map(*args, **kvargs))
 
@@ -154,7 +155,7 @@ def write_file(string, filename):
 
 
 def compile_tex(filename, output_directory="", show_pdf=False):
-    os.system("pdflatex -output-directory="+output_directory+" "+filename)
-    #os.system("pdflatex " + filename)
+    os.system("pdflatex -output-directory=" + output_directory + " " + filename)
+    # os.system("pdflatex " + filename)
     pdf_path = output_directory + filename.split(".")[0] + ".pdf"
     return pdf_path

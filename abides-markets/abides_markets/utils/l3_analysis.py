@@ -20,12 +20,8 @@ def get_l1_df(data):
         bid_cols += ["number_orders_bid"]
         ask_cols += ["number_orders_ask"]
 
-    dfb = pd.DataFrame(
-        data["L1"]["best_bids"], columns=bid_cols
-    )
-    dfa = pd.DataFrame(
-        data["L1"]["best_asks"], columns=ask_cols
-    )
+    dfb = pd.DataFrame(data["L1"]["best_bids"], columns=bid_cols)
+    dfa = pd.DataFrame(data["L1"]["best_asks"], columns=ask_cols)
     dfa["l1_best_bid"] = dfb["l1_best_bid"]
     dfa["l1_best_bid_qty"] = dfb["l1_best_bid_qty"]
     dfa["l1_mid"] = (dfa["l1_best_ask"] + dfa["l1_best_bid"]) / 2
@@ -119,17 +115,19 @@ def get_imbalance(data, max_depth=None):
     imbalances = imbalances.rename(columns={"index": "tick_time"})
     return imbalances
 
+
 def get_volume_depth(data, max_depth=None):
     if max_depth == None:
         max_depth = data["L2"]["bids"].shape[1]
     total_bids = np.sum(data["L2"]["bids"][:, :max_depth, 1], axis=1)
     total_asks = np.sum(data["L2"]["asks"][:, :max_depth, 1], axis=1)
-    vols = (total_bids + total_asks)
+    vols = total_bids + total_asks
     vols = pd.DataFrame(vols, columns=[f"vols_{max_depth}"])
     vols = vols.reset_index()
     vols["index"] = vols["index"] + 1
     vols = vols.rename(columns={"index": "tick_time"})
     return vols
+
 
 ##################L2 Enrich
 def get_total_posted_volume(data, max_depth=None):
@@ -203,6 +201,7 @@ def get_imbalance_df(data, max_depth=None):
     df = df.rename(columns={"index": "tick_time"})
     return df
 
+
 def enrich_vols(stream, data, max_depth=None):
     stream = stream.copy()
     vols = get_volume_depth(data, max_depth)
@@ -235,22 +234,31 @@ def enrich_avg_depth_window(stream, minutes=5, column="depth"):
     stream["discrete_time"] = (60 * ((stream["timestamp"] / 1e9) // 60)).astype(int)
     ##
     if column == "depth":
-        hist_avg_value = stream[stream.TYPE == "ADD_LIMIT_ORDER"][["discrete_time", column]] 
+        hist_avg_value = stream[stream.TYPE == "ADD_LIMIT_ORDER"][
+            ["discrete_time", column]
+        ]
     elif column == "del_depth":
-        hist_avg_value = stream[stream.TYPE == "CANCEL_FULL_ORDER"][["discrete_time", column]]  
+        hist_avg_value = stream[stream.TYPE == "CANCEL_FULL_ORDER"][
+            ["discrete_time", column]
+        ]
     else:
         raise ValueError("column must be either depth or del_depth")
 
-    hist_avg_value = hist_avg_value[~hist_avg_value[column].isna()] 
-    hist_avg_value[column] = hist_avg_value[column].astype(float)  
-    hist_avg_value = hist_avg_value.groupby("discrete_time").mean().reset_index().sort_values(by="discrete_time")
+    hist_avg_value = hist_avg_value[~hist_avg_value[column].isna()]
+    hist_avg_value[column] = hist_avg_value[column].astype(float)
+    hist_avg_value = (
+        hist_avg_value.groupby("discrete_time")
+        .mean()
+        .reset_index()
+        .sort_values(by="discrete_time")
+    )
     hist_avg_value[rolling_column] = hist_avg_value.rolling(minutes).mean()[column]
 
     stream = pd.merge(
         stream,
         hist_avg_value[["discrete_time", rolling_column]],
         on="discrete_time",
-        how="left"
+        how="left",
     )
     stream = stream.drop("discrete_time", axis=1)
     ##

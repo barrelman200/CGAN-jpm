@@ -53,8 +53,12 @@ def build_config(
 ):
 
     if "gan" in worldagent_version:
-        # here we work under the assumption that the version is called something like "gan-{folder}" 
-        WorldAgent = importlib.import_module('abides_markets.agents.gan.{}.worldagent_vgan'.format(worldagent_version.replace("gan-", ""))).GANWorldAgent
+        # here we work under the assumption that the version is called something like "gan-{folder}"
+        WorldAgent = importlib.import_module(
+            "abides_markets.agents.gan.{}.worldagent_vgan".format(
+                worldagent_version.replace("gan-", "")
+            )
+        ).GANWorldAgent
     else:
         raise ValueError("unvalid worldagent version")
     symbol = ticker
@@ -114,7 +118,7 @@ def build_config(
             seed=np.random.randint(low=0, high=2**32, dtype="uint64")
         ),
     )
-    if "gan" in worldagent_version:    
+    if "gan" in worldagent_version:
         world_agent = WorldAgent(
             id=1,
             symbol=ticker,
@@ -131,9 +135,9 @@ def build_config(
             id=1,
             symbol=ticker,
             starting_cash=starting_cash,
-            #init_action_list=[],
+            # init_action_list=[],
             agent_start=start_time_worldagent,
-            #wakeup_interval_generator=ConstantTimeGenerator(action_frequency),
+            # wakeup_interval_generator=ConstantTimeGenerator(action_frequency),
             use_get_wake_frequency=False,
             random_state=np.random.RandomState(
                 seed=np.random.randint(low=0, high=2**32, dtype="uint64")
@@ -211,7 +215,7 @@ def build_config(
     # LATENCY
 
     latency_model = generate_latency_model(agent_count, latency_type="no_latency")
-    defaultComputationDelay = 0 #50  # 50 nanoseconds
+    defaultComputationDelay = 0  # 50  # 50 nanoseconds
 
     ##kernel args
     kernelStartTime = historical_date

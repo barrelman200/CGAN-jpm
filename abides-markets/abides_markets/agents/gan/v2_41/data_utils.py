@@ -18,11 +18,15 @@ from scripts.ganworldagent import utils
 def ns_time(x):
     return x - ns_date(x)
 
+
 def apply_dict(d, func, *kargs, **kvargs):
     return dict((k, func(v)) for k, v in d.items())
 
-def sub_imbalance_analysis_stream(stream, data, durations_window_return, imbalance_depths):
-    """ add imbalance features to the input stream """
+
+def sub_imbalance_analysis_stream(
+    stream, data, durations_window_return, imbalance_depths
+):
+    """add imbalance features to the input stream"""
     for imb_depth in imbalance_depths:
         stream = enrich_imbalance(stream, data, max_depth=imb_depth)
         stream = enrich_vols(stream, data, max_depth=imb_depth)
@@ -33,9 +37,11 @@ def sub_imbalance_analysis_stream(stream, data, durations_window_return, imbalan
     return stream
 
 
-def sub_limit_price_depth(stream, accepted_types: List[str] = ["ADD_LIMIT_ORDER", "MARKET_ORDER"]):
+def sub_limit_price_depth(
+    stream, accepted_types: List[str] = ["ADD_LIMIT_ORDER", "MARKET_ORDER"]
+):
     """
-        add limit price depth and spread
+    add limit price depth and spread
     """
     LO = stream[stream["TYPE"].isin(accepted_types)].copy()
     LO["depth"] = LO.apply(
@@ -45,8 +51,9 @@ def sub_limit_price_depth(stream, accepted_types: List[str] = ["ADD_LIMIT_ORDER"
     )
     LO["spread"] = LO["l1_best_ask"] - LO["l1_best_bid"]
     LO["depth_pctspread"] = LO["depth"] / LO["spread"]
-    stream.loc[stream["TYPE"].isin(accepted_types), ["depth", "depth_pctspread", "spread"]] = LO[[
-        "depth", "depth_pctspread", "spread"]].values
+    stream.loc[
+        stream["TYPE"].isin(accepted_types), ["depth", "depth_pctspread", "spread"]
+    ] = LO[["depth", "depth_pctspread", "spread"]].values
     return stream
 
 
@@ -61,50 +68,61 @@ def cancelation_depth(stream):
     CA["del_depth_pctspread"] = CA["del_depth"] / CA["spread"]
     CA["SIZE"] = CA["SIZE_orig"]
 
-    stream.loc[stream.TYPE == "CANCEL_FULL_ORDER",
-               ["spread", "del_depth", "del_depth_pctspread", "SIZE"]] = CA[["spread", "del_depth", "del_depth_pctspread", "SIZE"]].values
+    stream.loc[
+        stream.TYPE == "CANCEL_FULL_ORDER",
+        ["spread", "del_depth", "del_depth_pctspread", "SIZE"],
+    ] = CA[["spread", "del_depth", "del_depth_pctspread", "SIZE"]].values
     return stream
 
 
-def compute_tick_based_exec_imbalance(stream: pd.DataFrame, exec_horizons: List[int] = [256, 128, 64]):
-    """ 
-        compute the qty_exec_imbalance_last_*
+def compute_tick_based_exec_imbalance(
+    stream: pd.DataFrame, exec_horizons: List[int] = [256, 128, 64]
+):
+    """
+    compute the qty_exec_imbalance_last_*
     """
     # compute the qty_exec_imbalance_last_*
-    stream["qnt_mo_bid"] = stream["SIZE"] * \
-        ((stream["BUY_SELL_FLAG"] == Side.BID)
-         & (stream["TYPE"] == "MARKET_ORDER"))
-    stream["qnt_mo_ask"] = stream["SIZE"] * \
-        ((stream["BUY_SELL_FLAG"] == Side.ASK)
-         & (stream["TYPE"] == "MARKET_ORDER"))
+    stream["qnt_mo_bid"] = stream["SIZE"] * (
+        (stream["BUY_SELL_FLAG"] == Side.BID) & (stream["TYPE"] == "MARKET_ORDER")
+    )
+    stream["qnt_mo_ask"] = stream["SIZE"] * (
+        (stream["BUY_SELL_FLAG"] == Side.ASK) & (stream["TYPE"] == "MARKET_ORDER")
+    )
     # compute exec horizons
     for exec_horizon in exec_horizons:
-        stream[[f"qnt_ask_{exec_horizon}", f"qnt_bids_{exec_horizon}"]] = stream[[
-            f"qnt_mo_ask", f"qnt_mo_bid"]].rolling(exec_horizon).sum()
-        stream[f"qty_exec_imbalance_last_{exec_horizon}"] = stream[f"qnt_bids_{exec_horizon}"] / (
-            stream[f"qnt_bids_{exec_horizon}"] + stream[f"qnt_ask_{exec_horizon}"])
+        stream[[f"qnt_ask_{exec_horizon}", f"qnt_bids_{exec_horizon}"]] = (
+            stream[[f"qnt_mo_ask", f"qnt_mo_bid"]].rolling(exec_horizon).sum()
+        )
+        stream[f"qty_exec_imbalance_last_{exec_horizon}"] = stream[
+            f"qnt_bids_{exec_horizon}"
+        ] / (stream[f"qnt_bids_{exec_horizon}"] + stream[f"qnt_ask_{exec_horizon}"])
 
     return stream
 
 
-def limit_price_depth_and_imbalance(data, durations_window_return: List[str], imbalance_depths: List[int],
-                                    accepted_types: List[str] = [
-                                        "ADD_LIMIT_ORDER", "MARKET_ORDER"],
-                                    exec_horizons: List[int] = [256, 128, 64]):
-    """ 
-        add spread and bid- ask- near and far touch, 
-        then convert price to depth
+def limit_price_depth_and_imbalance(
+    data,
+    durations_window_return: List[str],
+    imbalance_depths: List[int],
+    accepted_types: List[str] = ["ADD_LIMIT_ORDER", "MARKET_ORDER"],
+    exec_horizons: List[int] = [256, 128, 64],
+):
+    """
+    add spread and bid- ask- near and far touch,
+    then convert price to depth
     """
     # enrich delete
     data["stream"]["stream_df"] = utils.enrich_cancellations_orig(
-        data["stream"]["stream_df"])
+        data["stream"]["stream_df"]
+    )
     # enrich l1 data
     stream = stream_enrich_l1(data)
     # enrich replace
     stream = utils.enrich_replace_orig(stream)
     # add imbalance
     stream = sub_imbalance_analysis_stream(
-        stream, data, durations_window_return, imbalance_depths)
+        stream, data, durations_window_return, imbalance_depths
+    )
     # add limit price
     stream = sub_limit_price_depth(stream, accepted_types)
     # add cancellation depth
@@ -122,7 +140,7 @@ def limit_price_depth_and_imbalance(data, durations_window_return: List[str], im
 
 def concatenate_dict_df(d: dict, key_col_name: str):
     """
-        Concat into a unique df the dfs inside the dictionary d
+    Concat into a unique df the dfs inside the dictionary d
     """
     dfs = []
     for k, dfi in d.items():
@@ -134,35 +152,42 @@ def concatenate_dict_df(d: dict, key_col_name: str):
 
 
 def is_ns_mkt_hours(ns: int, start_hour: str = "10:00:00", end_hour: str = "15:15:00"):
-    return (ns_time(ns) >= str_to_ns(start_hour)) & (
-        ns_time(ns) <= str_to_ns(end_hour)
-    )
+    return (ns_time(ns) >= str_to_ns(start_hour)) & (ns_time(ns) <= str_to_ns(end_hour))
 
 
-def restrict_indexes_mkt_hours(df, start_hour: str = "10:00:00", end_hour: str = "15:15:00"):
+def restrict_indexes_mkt_hours(
+    df, start_hour: str = "10:00:00", end_hour: str = "15:15:00"
+):
     """
-        Remove from data trades/messages outside input star- end- hours 
+    Remove from data trades/messages outside input star- end- hours
     """
     return df[
         df.timestamp.apply(lambda x: is_ns_mkt_hours(x, start_hour, end_hour))
     ].index
 
 
-def restrict_data_mkt_hours(data, start_hour: str = "10:00:00", end_hour: str = "15:15:00"):
+def restrict_data_mkt_hours(
+    data, start_hour: str = "10:00:00", end_hour: str = "15:15:00"
+):
     """
-        Remove from data trades/messages outside input star- end- hours 
+    Remove from data trades/messages outside input star- end- hours
     """
     data = deepcopy(data)
-    data["stream"]["stream_df"] = data["stream"]["stream_df"].reset_index(
-        drop=True)
-    indices = data["stream"]["stream_df"][data["stream"]["stream_df"].timestamp.apply(
-        lambda x: is_ns_mkt_hours(x, start_hour, end_hour))].index
-    data["stream"]["stream_df"] = data["stream"]["stream_df"].loc[indices].reset_index(
-        drop=True)
+    data["stream"]["stream_df"] = data["stream"]["stream_df"].reset_index(drop=True)
+    indices = data["stream"]["stream_df"][
+        data["stream"]["stream_df"].timestamp.apply(
+            lambda x: is_ns_mkt_hours(x, start_hour, end_hour)
+        )
+    ].index
+    data["stream"]["stream_df"] = (
+        data["stream"]["stream_df"].loc[indices].reset_index(drop=True)
+    )
     data["stream"]["stream_df"]["time"] = data["stream"]["stream_df"].timestamp.apply(
-        fmt_ts)
-    data["original_L3"] = data["original_L3"].reset_index(
-        drop=True).loc[indices].reset_index(drop=True)
+        fmt_ts
+    )
+    data["original_L3"] = (
+        data["original_L3"].reset_index(drop=True).loc[indices].reset_index(drop=True)
+    )
     data["L1"]["best_bids"] = np.take(data["L1"]["best_bids"], indices, axis=0)
     data["L1"]["best_asks"] = np.take(data["L1"]["best_asks"], indices, axis=0)
     data["L2"]["bids"] = np.take(data["L2"]["bids"], indices, axis=0)

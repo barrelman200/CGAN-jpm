@@ -27,7 +27,7 @@ class MetamorphTradingAgent(Agent):
         for a in self.sub_agents:
             a.kernel_starting(start_time)
         for switch_time in self.switch_times[1:]:
-            self.set_wakeup( switch_time )    
+            self.set_wakeup(switch_time)
 
     def switch(self):
         if (self.current_agent_index < len(self.sub_agents) - 1) and (

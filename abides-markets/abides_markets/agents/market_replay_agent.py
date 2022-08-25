@@ -70,7 +70,9 @@ class MarketReplayAgent(TradingAgent):
 
             self.stream.pop(0)
 
-            if (len(self.stream) != 0) and (self.stream[0][0]["timestamp"] <= self.end_time):
+            if (len(self.stream) != 0) and (
+                self.stream[0][0]["timestamp"] <= self.end_time
+            ):
                 self.set_wakeup(self.stream[0][0]["timestamp"])
 
     def placeOrder(self, current_time: NanosecondTime, orders: List[Dict[str, Any]]):

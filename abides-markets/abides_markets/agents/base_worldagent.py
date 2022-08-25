@@ -1,17 +1,10 @@
-from collections import deque
-from copy import deepcopy
 from typing import Optional
-import warnings
-
-import pickle
 import numpy as np
 import pandas as pd
 
-from abides_core.utils import fmt_ts, ns_date, str_to_ns, datetime_str_to_ns
 from abides_core import Message, NanosecondTime
 from abides_markets.agents.trading_agent import TradingAgent
 from abides_markets.messages.marketdata import (
-    MarketDataMsg,
     L2SubReqMsg,
     TransactedVolDataMsg,
 )
@@ -28,7 +21,7 @@ from abides_markets.messages.query import (
     QueryL2ResponseMsg,
     QueryTransactedVolResponseMsg,
 )
-from abides_markets.orders import Side, MarketOrder, LimitOrder
+from abides_markets.orders import Side, LimitOrder
 
 
 def process_raw_state(raw_state):
@@ -52,10 +45,11 @@ def process_raw_state(raw_state):
     )
     return processed
 
+
 def compute_vols_from_L2msg(L2msg, depth):
     total_bids = np.sum([x[1] for x in L2msg.bids[:depth]])
     total_asks = np.sum([x[1] for x in L2msg.asks[:depth]])
-    return (total_bids + total_asks)
+    return total_bids + total_asks
 
 
 def compute_imbalance_from_L2msg(L2msg, depth):
@@ -72,9 +66,11 @@ class BaseWorldAgent(TradingAgent):
         starting_cash: int,
         agent_start: NanosecondTime,
         subscribe_freq: Optional[int] = 0,
-        lookback_periods: list[str] = ["5min"], #, "10sec", "5sec"],  # for volume subscription
+        lookback_periods: list[str] = [
+            "5min"
+        ],  # , "10sec", "5sec"],  # for volume subscription
         subscribe_num_levels: Optional[int] = None,
-        trading_action_generator = None,
+        trading_action_generator=None,
         wakeup_interval_generator=None,
         order_size_generator=None,
         first_interval=None,
@@ -84,8 +80,8 @@ class BaseWorldAgent(TradingAgent):
         init_action_list=[],
         use_get_wake_frequency=True,
         random_state: Optional[np.random.RandomState] = None,
-        imbalance_depths : list[int] = [1, 5],  # 10                                                                                                  
-        vols_depths : list[int] = [1, 5],                                                                                           
+        imbalance_depths: list[int] = [1, 5],  # 10
+        vols_depths: list[int] = [1, 5],
     ) -> None:
         super().__init__(
             id,
@@ -98,7 +94,7 @@ class BaseWorldAgent(TradingAgent):
         )
         self.symbol = symbol
         ##
-        self.subscribe_freq = subscribe_freq  
+        self.subscribe_freq = subscribe_freq
         self.subscribe_num_levels = subscribe_num_levels
         self.lookback_periods = lookback_periods
         self.agent_start = agent_start
@@ -110,10 +106,10 @@ class BaseWorldAgent(TradingAgent):
         self.init_action_list = init_action_list
         self.wakeup_interval_generator.random_generator = self.random_state
 
-        # feature variables 
+        # feature variables
         self.imbalance_depths = imbalance_depths
-        self.vols_depths = vols_depths 
-    
+        self.vols_depths = vols_depths
+
         # internal variables
         self.has_subscribed = False
         self.last_L3 = {"bids": [], "asks": []}
@@ -160,13 +156,15 @@ class BaseWorldAgent(TradingAgent):
                 self.get_L3(symbol=self.symbol, depth=100)
                 self.get_L2(symbol=self.symbol, depth=100)
                 for lookback_period in self.lookback_periods:
-                    self.get_transacted_volume(symbol=self.symbol, lookback_period=lookback_period)
+                    self.get_transacted_volume(
+                        symbol=self.symbol, lookback_period=lookback_period
+                    )
         # compute the following wake up
         if (
             (self.mkt_open != None)
             and (currentTime >= self.mkt_open)
             and (currentTime > self.agent_start)
-        ):  
+        ):
             # wakeup logic
             wake_time = self.current_time + int(self.wakeup_interval_generator.next())
             self.set_wakeup(wake_time)
@@ -185,7 +183,9 @@ class BaseWorldAgent(TradingAgent):
         super().receive_message(currentTime, sender_id, msg)
         if isinstance(msg, L2DataMsg):
             for depth in self.imbalance_depths:
-                self.state[f"imbalance_{depth}"] = compute_imbalance_from_L2msg(msg, depth=depth)
+                self.state[f"imbalance_{depth}"] = compute_imbalance_from_L2msg(
+                    msg, depth=depth
+                )
             for depth in self.vols_depths:
                 self.state[f"vols_{depth}"] = compute_vols_from_L2msg(msg, depth=depth)
         elif isinstance(msg, L3DataMsg):
@@ -208,7 +208,9 @@ class BaseWorldAgent(TradingAgent):
             self.state.update(process_raw_state(self.last_L3))
         elif isinstance(msg, QueryL2ResponseMsg):
             for depth in self.imbalance_depths:
-                self.state[f"imbalance_{depth}"] = compute_imbalance_from_L2msg(msg, depth=depth)
+                self.state[f"imbalance_{depth}"] = compute_imbalance_from_L2msg(
+                    msg, depth=depth
+                )
             for depth in self.vols_depths:
                 self.state[f"vols_{depth}"] = compute_vols_from_L2msg(msg, depth=depth)
         elif isinstance(msg, TransactedVolDataMsg):

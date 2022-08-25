@@ -1,6 +1,6 @@
 """ This file contains all the config info for reports and related plotting """
-import os 
-import warnings 
+import os
+import warnings
 
 ###### GENERAL CONFIG ABOUT DATA AND FOLDERS  #######
 ROOT_PATH = "../"  # change to any path you want, we assume the parent folder is our root path here<.
@@ -72,7 +72,9 @@ def setup_font(plt_module):
     # Set the font size of the figure title
     plt_module.rc("figure", titlesize=26)
 
+
 ##### GENERAL CHECK  #####
+
 
 def check_existing_folders():
     """the method check for existing folders:
