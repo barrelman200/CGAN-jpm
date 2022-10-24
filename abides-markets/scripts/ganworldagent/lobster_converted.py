@@ -76,8 +76,6 @@ def lobster_to_replay_data_format(ticker, msg, orderbook, date):
         msg_lob_data.at[i, "ID"] = count
         count -= 1
 
-    # save original data
-    data["original_L3"] = msg_lob_data
 
     # convert time stamp to nanoseconds
     msg_lob_data["timestamp"] = (msg_lob_data["Time"] * 1e9).astype(
@@ -115,6 +113,9 @@ def lobster_to_replay_data_format(ticker, msg, orderbook, date):
     msg_lob_data["force_increasing_id"] = False
     msg_lob_data["reference_old"] = np.nan
     msg_lob_data["is_post_only"] = np.nan
+
+    # save original data
+    data["original_L3"] = msg_lob_data
 
     # store stream
     stream_df = msg_lob_data[
