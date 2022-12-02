@@ -28,7 +28,7 @@ DATA_TRAINING_FILTERS = {
 }
 
 TIME_SCALER = 5  # seconds
-RETURNS_SCALER = 20
+RETURNS_SCALER = 1
 ACCEPTED_ORDERS = ["ADD_LIMIT_ORDER", "MARKET_ORDER", "CANCEL_FULL_ORDER"]
 FEATURE_TO_SCALE = [
     "depth",
@@ -106,18 +106,6 @@ def normalize_input_data(
     # restrict data
     df = df[df["TYPE"].isin(ACCEPTED_ORDERS)].reset_index(drop=True)
     df["time"] = df.timestamp.apply(fmt_ts)
-
-    # compute midprice
-    if "best_bid" in df.columns and "l1_best_bid" not in df.columns:
-        df["midprice"] = (df["best_ask"] + df["best_bid"]) / 2
-    else:
-        df["midprice"] = (df["l1_best_ask"] + df["l1_best_bid"]) / 2
-
-    # compute returns
-    for return_horizon in [1, 50]:
-        df[f"returns_{return_horizon}"] = (
-            df["midprice"].pct_change(periods=return_horizon).fillna(0) * RETURNS_SCALER
-        )
 
     # Handle SIZE
     df["SIZE_TYPE"] = np.where(df["SIZE"] % 100 == 0, -1, 1)
@@ -229,7 +217,7 @@ class RAWDataLoader:
             f: MinMaxScaler(feature_range=(-1, 1)) for f in FEATURE_TO_SCALE
         }
 
-        # restrict trading hours, to avoid mess-up with market open and close timess
+        # restrict trading hours, to avoid mess-up with market open and close times
         self.restrict_start_hour = "10:00:00"  # start of training data
         self.restrict_end_hour = "15:15:00"  # end of training data
         # start of lookback window, should be always before restrict_start_hour

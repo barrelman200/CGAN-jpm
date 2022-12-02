@@ -129,6 +129,8 @@ def limit_price_depth_and_imbalance(
     stream = cancelation_depth(stream)
     # add  qty_exec_imbalance_last_*
     stream = compute_tick_based_exec_imbalance(stream, exec_horizons)
+    # add midprice and tick based returns
+    stream = midprice_and_returns(stream)
 
     # reset index
     stream = stream.reset_index(drop=True)
@@ -136,6 +138,23 @@ def limit_price_depth_and_imbalance(
     stream["tick_time"] = stream["index"]
 
     return stream, data
+
+
+def midprice_and_returns(stream: pd.DataFrame):
+    """add midprice and returns to the df stream of orders"""
+    # compute midprice
+    if "best_bid" in stream.columns and "l1_best_bid" not in stream.columns:
+        stream["midprice"] = (stream["best_ask"] + stream["best_bid"]) / 2
+    else:
+        stream["midprice"] = (stream["l1_best_ask"] + stream["l1_best_bid"]) / 2
+
+    # compute returns
+    for return_horizon in [1, 50]:
+        stream[f"returns_{return_horizon}"] = (
+            stream["midprice"].pct_change(periods=return_horizon).fillna(0)
+        )
+
+    return stream
 
 
 def concatenate_dict_df(d: dict, key_col_name: str):

@@ -73,9 +73,6 @@ def cancel_price_queue_position_gen(state, side, random_state, del_price):
     return (price_level, cancel_index)
 
 
-###
-
-
 def get_interarrival_time(root_path):
     with open(root_path + "interarrival_times", "rb") as handle:
         interarrival_times_params = pickle.load(handle)
@@ -112,11 +109,8 @@ class GANWorldAgent(BaseWorldAgent):
             agent_start=agent_start,
             trading_action_generator=None,
             wakeup_interval_generator=get_interarrival_time(
-                MODEL_INFO["ROOT_PATH"].format(
-                    config.TICKER, MODEL_INFO["LOOKBACK_WINDOW"]
-                )
+                MODEL_INFO["ROOT_PATH"].format(config.TICKER)
             ),
-            # wakeup_interval_generator= interarrival_time_generator,
             use_get_wake_frequency=use_get_wake_frequency,
             name=name,
             type=type,
@@ -139,10 +133,7 @@ class GANWorldAgent(BaseWorldAgent):
         self.semantic_features = ["timestamp", "best_bid", "best_ask"] + [
             f
             for f in self.feature_set.all_features()
-            if "midprice" != f
-            and "returns" not in f
-            and "SIZE100s" != f
-            and "SIZE_TYPE" != f
+            if f not in ["SIZE100s", "SIZE_TYPE"]
         ]
 
         # STATE INFO
@@ -155,6 +146,16 @@ class GANWorldAgent(BaseWorldAgent):
         # in the lookback raw state as soon as a new order arrives and change
         # the orderbook state
         self.lookback_raw_state = deque([], maxlen=self.lookback_window)
+        self.historical_mid_price = deque(
+            [],
+            maxlen=max(
+                [
+                    int(f.replace("returns_", ""))
+                    for f in self.feature_set.state_features
+                    if "returns_" in f
+                ]
+            ),
+        )
         # load model and scalers
         self.load_gan_files()
 
@@ -304,14 +305,14 @@ class GANWorldAgent(BaseWorldAgent):
             output["action_type"] in ["ADD_LIMIT_ORDER", "MARKET_ORDER"]
             and output["SIZE"] <= 0
         ):
-            # NOTE: better to avoid them? we have very small orders that may just add noise, also for the CANCEL
+            # NOTE: better to avoid them? we have very small orders that may corrupt orderbook structure, also for the CANCEL
             output["SIZE"] = 1
 
     def unnormalized_order(self, y_hat):
         """take as input the GAN output y_hat and return an un-normalized
         order limit / or market for now
         """
-        # here we assume a given order of the output
+        # Here we assume a given order of the output
         output = {}
 
         # "depth", "del_depth", "SIZE", "SIZE100s", "SIZE_TYPE", "TYPE", "BUY_SELL_FLAG"
@@ -321,7 +322,7 @@ class GANWorldAgent(BaseWorldAgent):
                 feature, y_hat[i], inverse_transform=True
             )
 
-        # un-normalized SIZE
+        # Un-normalized SIZE
         output["SIZE"] = (
             output["SIZE"] if output["SIZE_TYPE"] > 0 else output["SIZE100s"] * 100
         )
@@ -374,6 +375,8 @@ class GANWorldAgent(BaseWorldAgent):
         lookback_df = lookback_df.rename(
             columns={"l1_best_bid": "best_bid", "l1_best_ask": "best_ask"}
         )
+        # get last midprices
+        self.historical_mid_price += lookback_df["mid_price"].tolist()
 
         # approximate history in discrete time steps
         sec_approx = gan_utils.TIME_SCALER
@@ -402,6 +405,17 @@ class GANWorldAgent(BaseWorldAgent):
         for f in self.semantic_features:
             self.state[f] = lookback_df.iloc[-1][f]
 
+    def update_state_returns(self):
+        """Update the returns in gan state"""
+        self.state["midprice"] = (self.state["best_bid"] + self.state["best_ask"]) / 2
+        self.state["returns_1"] = (
+            self.state["midprice"] / self.historical_mid_price[-1] - 1
+        )
+        self.state["returns_50"] = (
+            self.state["midprice"] / self.historical_mid_price[0] - 1
+        )
+        self.historical_mid_price.append(self.state["midprice"])
+
     def update_gan_state(self, currentTime: NanosecondTime, msg: Message):
         """upon receive of a trade, we update the GAN state.
         this method takes care also of the currentTime to save the state in discrete time steps.
@@ -411,6 +425,8 @@ class GANWorldAgent(BaseWorldAgent):
             or isinstance(msg, OrderExecutedMsg)
             or isinstance(msg, OrderCancelledMsg)
         ):
+            ## update midprice
+            self.update_state_returns()
 
             # Compute the current discrete time step and update the state in case we are in a new discrete time step
             sec_approx = gan_utils.TIME_SCALER
