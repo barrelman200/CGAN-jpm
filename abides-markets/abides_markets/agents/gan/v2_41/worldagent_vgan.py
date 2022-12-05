@@ -47,7 +47,7 @@ ganmodels.abides_test = True
 MODEL_FEATURES = gan_utils.FeatureSet.NEW_SET
 
 # default models/scaler path for each ticker
-TICKERS_TO_EPOCH = {"GOOG": -1}
+TICKERS_TO_EPOCH = {"GOOG": -1, "AINV" : -1}
 MODEL_INFO = {
     "LOOKBACK_WINDOW": None,
     "MODEL_PATH": None,
@@ -109,7 +109,9 @@ class GANWorldAgent(BaseWorldAgent):
             agent_start=agent_start,
             trading_action_generator=None,
             wakeup_interval_generator=get_interarrival_time(
-                MODEL_INFO["ROOT_PATH"].format(config.TICKER)
+                    MODEL_INFO["ROOT_PATH"].format(
+                    config.TICKER, MODEL_INFO["LOOKBACK_WINDOW"]
+                )
             ),
             use_get_wake_frequency=use_get_wake_frequency,
             name=name,
@@ -151,7 +153,7 @@ class GANWorldAgent(BaseWorldAgent):
             maxlen=max(
                 [
                     int(f.replace("returns_", ""))
-                    for f in self.feature_set.state_features
+                    for f in self.feature_set.state_features()
                     if "returns_" in f
                 ]
             ),
@@ -376,7 +378,7 @@ class GANWorldAgent(BaseWorldAgent):
             columns={"l1_best_bid": "best_bid", "l1_best_ask": "best_ask"}
         )
         # get last midprices
-        self.historical_mid_price += lookback_df["mid_price"].tolist()
+        self.historical_mid_price += lookback_df["midprice"].tolist()
 
         # approximate history in discrete time steps
         sec_approx = gan_utils.TIME_SCALER
