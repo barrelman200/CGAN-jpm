@@ -3,7 +3,7 @@ import os
 import warnings
 
 ###### GENERAL CONFIG ABOUT DATA AND FOLDERS  #######
-ROOT_PATH = "../"  # change to any path you want, we assume the parent folder is our root path here<.
+ROOT_PATH = "../../"  # change to any path you want, we assume the parent folder is our root path here<.
 # where raw lobster file are located, before being converted to our format
 RAW_LOBSTER_DATA = ROOT_PATH + "lobster_data/"
 # where converted lobster data / input l3 data are saved
@@ -16,8 +16,23 @@ REPORTS_PATH = ROOT_PATH + "syn_reports/"
 PAPER_PLOTS_PATH = ROOT_PATH + "plots/"
 
 # the availble tickers and dates
-AVAILABLE_TICKERS = ["GOOG"]
-AVAILABLE_DATES = ["20120621"]
+AVAILABLE_TICKERS = ["AINV", "GOOG"] 
+AVAILABLE_DATES = [
+    "20210119",
+    "20210111",
+    "20210120",
+    "20210106",
+    "20210115",
+    "20210122",
+    "20210104",
+    "20210113",
+    "20210108",
+    "20210121",
+    "20210112",
+    "20210107",
+    "20210105",
+    "20210114"]
+TRAINING_DATES = [ '20210111', '20210105', '20210108']
 
 # default ticker to use
 TICKER = AVAILABLE_TICKERS[0]

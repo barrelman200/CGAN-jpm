@@ -748,8 +748,8 @@ def stylized_facts(
     input_dates = set([x[0] for x in dates_and_seeds])
     dates = [
         x
-        for x in os.listdir(l3_data_path + "replay")
-        if os.path.exists(l3_data_path + f"replay/{x}/{ticker}.pickle")
+        for x in os.listdir(l3_data_path)
+        if os.path.exists(l3_data_path + f"{x}/{ticker}.pickle")
     ]
     print("dates: ", dates)
     assert (
@@ -759,7 +759,7 @@ def stylized_facts(
 
     data_dict_real = {}
     for d in dates:
-        with open(l3_data_path + f"replay/{d}/{ticker}.pickle", "rb") as handle:
+        with open(l3_data_path + f"{d}/{ticker}.pickle", "rb") as handle:
             result_dict = pickle.load(handle)
             data_dict_real[d] = result_dict["data"]
 

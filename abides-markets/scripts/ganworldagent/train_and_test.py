@@ -17,7 +17,7 @@ def test_and_report(
     world_agent_version,
     test_date="20120621",
     num_cpus=4,
-    model_search=True,
+    model_search=False,
     stylized=False,
 ):
     """Test and evaluate the GANWorldAgent.
@@ -53,8 +53,9 @@ def test_and_report(
         # after we trained several models we look at the best one.
         end_time = "15:15:00"
         multiple_epochs_dates = [
-            (test_date, 476)
-        ]  # , ('20210111', 334), ('20210111', 990)]
+            (test_date, 476),
+            (test_date, 99)
+        ]  
         epochs = list(range(5, 40, 3))
         valid_epochs = []
         # create data
@@ -101,6 +102,7 @@ def test_and_report(
         }
         epoch = TICKERS_TO_EPOCH[ticker]
 
+        # seed can be random
         dates_and_seeds = [
             ("20210119", 476),
             ("20210111", 334),
@@ -124,7 +126,7 @@ def test_and_report(
             num_cpus=num_cpus,
             end_time=end_time,
             gan_model_epoch=epoch,
-            save_data_path=args.model_base_path,
+            save_data_path=config.SYNTHETIC_DATA_PATH,
         )
         #
 
@@ -133,14 +135,13 @@ def test_and_report(
             dates_and_seeds,
             worldagent_version=world_agent_version,
             gan_model_epoch=epoch,
-            synthetic_path=args.model_base_path,
-            report_dir=args.model_base_path,
+            synthetic_path=config.SYNTHETIC_DATA_PATH,
+            report_dir=config.REPORTS_PATH,
         )
-
 
 if __name__ == "__main__":
     world_agent_version = "gan-v2_41"
-    ticker = "GOOG"
+    ticker = "AINV"
 
     if world_agent_version == "gan-v2_41":
         from abides_markets.agents.gan.v2_41 import gan_utils, ganmodels
@@ -151,7 +152,7 @@ if __name__ == "__main__":
     training_args = Namespace(
         debug=False,
         # the dates to use in training
-        dates=["20120621"],  # ["20210111", "20210105", "20210108"],
+        dates=config.TRAINING_DATES,
         ticker=ticker,
         # where to save the model and results
         model_base_path=config.MODELS_PATH,
@@ -173,7 +174,11 @@ if __name__ == "__main__":
     if sys.argv[1] == "train":
         print("TRAIN")
         training(training_args)
-
-    if sys.argv[1] == "test":
+    elif sys.argv[1] == "model_search":
         print("TEST")
-        test_and_report(training_args, world_agent_version)
+        test_and_report(training_args, world_agent_version, model_search=True)
+    elif sys.argv[1] == "stylized":
+        print("TEST")
+        test_and_report(training_args, world_agent_version, stylized=True)
+    else:
+        print("Unknown command:", sys.argv[1])
