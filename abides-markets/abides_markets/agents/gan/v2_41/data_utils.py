@@ -32,10 +32,14 @@ def sub_imbalance_analysis_stream(
     In the row we will have order at time n and the state at time n-1, such that the order at time n is predicted by the state at time n-1
     """
     for imb_depth in imbalance_depths:
-        stream = enrich_imbalance(stream, data, max_depth=imb_depth, shift_state=shift_state)
+        stream = enrich_imbalance(
+            stream, data, max_depth=imb_depth, shift_state=shift_state
+        )
         stream = enrich_vols(stream, data, max_depth=imb_depth, shift_state=shift_state)
     for T in durations_window_return:
-        stream = enrich_return_window(stream, data, window_duration=T, shift_state=shift_state)
+        stream = enrich_return_window(
+            stream, data, window_duration=T, shift_state=shift_state
+        )
     for T in durations_window_return:
         stream = enrich_pct_buy_exec_window(stream, window_duration=T)
     return stream

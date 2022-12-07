@@ -47,7 +47,7 @@ ganmodels.abides_test = True
 MODEL_FEATURES = gan_utils.FeatureSet.NEW_SET
 
 # default models/scaler path for each ticker
-TICKERS_TO_EPOCH = {"GOOG": -1, "AINV" : -1}
+TICKERS_TO_EPOCH = {"GOOG": -1, "AINV": -1}
 MODEL_INFO = {
     "LOOKBACK_WINDOW": None,
     "MODEL_PATH": None,
@@ -109,7 +109,7 @@ class GANWorldAgent(BaseWorldAgent):
             agent_start=agent_start,
             trading_action_generator=None,
             wakeup_interval_generator=get_interarrival_time(
-                    MODEL_INFO["ROOT_PATH"].format(
+                MODEL_INFO["ROOT_PATH"].format(
                     config.TICKER, MODEL_INFO["LOOKBACK_WINDOW"]
                 )
             ),
@@ -214,16 +214,14 @@ class GANWorldAgent(BaseWorldAgent):
         lookback_df["TYPE"] = lookback_df["TYPE"].astype(int)
 
         # Be sure the lookback is discrete, and fill possibly missing snapshots
-        sec_approx = gan_utils.TIME_SCALER           
+        sec_approx = gan_utils.TIME_SCALER
         lookback_df["discrete_time"] = (
             sec_approx * ((lookback_df["timestamp"] / 1e9) // sec_approx)
         ).astype(int)
         lookback_df = lookback_df.drop_duplicates(subset=["discrete_time"], keep="last")
         lookback_df = lookback_df.set_index("discrete_time")
-        cur_discrete_time = int(sec_approx * ((self.current_time / 1e9) // sec_approx)) 
-        new_index = list(
-            range(lookback_df.index[0], cur_discrete_time + 1, sec_approx)
-        )
+        cur_discrete_time = int(sec_approx * ((self.current_time / 1e9) // sec_approx))
+        new_index = list(range(lookback_df.index[0], cur_discrete_time + 1, sec_approx))
         lookback_df = lookback_df.reindex(new_index).fillna(method="ffill")
         lookback_df = lookback_df[-self.lookback_window :][
             self.feature_set.all_features()
@@ -372,7 +370,7 @@ class GANWorldAgent(BaseWorldAgent):
         )[0]
         # fill history queue with only limit and market orders
         lookback_df = lookback_df[lookback_df["TYPE"].isin(gan_utils.ACCEPTED_ORDERS)]
-    
+
         lookback_df = lookback_df.rename(
             columns={"l1_best_bid": "best_bid", "l1_best_ask": "best_ask"}
         )
@@ -391,7 +389,7 @@ class GANWorldAgent(BaseWorldAgent):
         # current discrete time step
         self.current_discrete_time = lookback_df.index[-1]
         # keep only the last 5 raw snapshots
-        lookback_df = lookback_df[-self.lookback_window:]
+        lookback_df = lookback_df[-self.lookback_window :]
 
         # save the raw values into the look back queue
         self.lookback_raw_state.extend(lookback_df[self.semantic_features].values)

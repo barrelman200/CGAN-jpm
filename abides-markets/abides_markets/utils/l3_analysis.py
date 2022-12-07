@@ -7,7 +7,7 @@ from abides_core.utils import str_to_ns, datetime_str_to_ns
 # FXIME: some inconsistency between raw l3 and stream
 # price (cents vs dollars) and timestamps (time in the day vs absolute time)
 # in the stream: order is at time n while the referred state is at time n-1. This should be more consistent?
-  
+
 ####################### L1 Enrich
 def get_l1_df(data, shift_state=True):
     """

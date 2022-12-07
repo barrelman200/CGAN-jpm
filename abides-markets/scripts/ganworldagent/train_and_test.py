@@ -52,10 +52,7 @@ def test_and_report(
     if model_search:
         # after we trained several models we look at the best one.
         end_time = "15:15:00"
-        multiple_epochs_dates = [
-            (test_date, 476),
-            (test_date, 99)
-        ]  
+        multiple_epochs_dates = [(test_date, 476), (test_date, 99)]
         epochs = list(range(5, 40, 3))
         valid_epochs = []
         # create data
@@ -138,6 +135,7 @@ def test_and_report(
             synthetic_path=config.SYNTHETIC_DATA_PATH,
             report_dir=config.REPORTS_PATH,
         )
+
 
 if __name__ == "__main__":
     world_agent_version = "gan-v2_41"
