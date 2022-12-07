@@ -6,9 +6,10 @@ from abides_core.utils import str_to_ns, datetime_str_to_ns
 
 # FXIME: some inconsistency between raw l3 and stream
 # price (cents vs dollars) and timestamps (time in the day vs absolute time)
-
+# in the stream: order is at time n while the referred state is at time n-1. This should be more consistent?
+  
 ####################### L1 Enrich
-def get_l1_df(data):
+def get_l1_df(data, shift_state=True):
     """
     tick time convention is that L1 is context data for the stream.
     For an action occcuring at t we need the context available at t- (not including effect of the action).
@@ -26,12 +27,13 @@ def get_l1_df(data):
     dfa["l1_best_bid_qty"] = dfb["l1_best_bid_qty"]
     dfa["l1_mid"] = (dfa["l1_best_ask"] + dfa["l1_best_bid"]) / 2
     dfa = dfa.reset_index()
-    dfa["index"] = dfa["index"] + 1
+    if shift_state:
+        dfa["index"] = dfa["index"] + 1
     dfa = dfa.rename(columns={"index": "tick_time"})
     return dfa
 
 
-def stream_enrich_l1(data, near_far=True):
+def stream_enrich_l1(data, near_far=True, shift_state=True):
     """
     trading action stream enriched with l1 style data at sending time
     """
@@ -40,7 +42,7 @@ def stream_enrich_l1(data, near_far=True):
     stream = data["stream"]["stream_df"].reset_index()
     stream = stream.rename(columns={"index": "tick_time"})
     ##
-    l1_df = get_l1_df(data)
+    l1_df = get_l1_df(data, shift_state=shift_state)
     ##
     stream = stream.merge(
         l1_df[
@@ -73,12 +75,12 @@ def stream_enrich_l1(data, near_far=True):
     return stream
 
 
-def enrich_return_window(stream, data, window_duration="00:05:00"):
+def enrich_return_window(stream, data, window_duration="00:05:00", shift_state=True):
     stream = stream.copy()
     ##
     stream["timestamp_window"] = stream["timestamp"] - str_to_ns(window_duration)
     ##
-    mids = get_l1_df(data)[["time", "l1_mid"]]
+    mids = get_l1_df(data, shift_state=shift_state)[["time", "l1_mid"]]
     mids["time"] = mids["time"].astype(np.int64)
     mids = mids.rename(columns={"l1_mid": "window_l1_mid", "time": "timestamp"})
     stream = stream.sort_values(by="timestamp_window")
@@ -103,7 +105,7 @@ def enrich_return_window(stream, data, window_duration="00:05:00"):
 
 
 ################## imbalance ######################
-def get_imbalance(data, max_depth=None):
+def get_imbalance(data, max_depth=None, shift_state=True):
     if max_depth == None:
         max_depth = data["L2"]["bids"].shape[1]
     total_bids = np.sum(data["L2"]["bids"][:, :max_depth, 1], axis=1)
@@ -111,12 +113,13 @@ def get_imbalance(data, max_depth=None):
     imbalances = total_bids / (total_bids + total_asks)
     imbalances = pd.DataFrame(imbalances, columns=[f"imbalance_{max_depth}"])
     imbalances = imbalances.reset_index()
-    imbalances["index"] = imbalances["index"] + 1
+    if shift_state:
+        imbalances["index"] = imbalances["index"] + 1
     imbalances = imbalances.rename(columns={"index": "tick_time"})
     return imbalances
 
 
-def get_volume_depth(data, max_depth=None):
+def get_volume_depth(data, max_depth=None, shift_state=True):
     if max_depth == None:
         max_depth = data["L2"]["bids"].shape[1]
     total_bids = np.sum(data["L2"]["bids"][:, :max_depth, 1], axis=1)
@@ -124,13 +127,14 @@ def get_volume_depth(data, max_depth=None):
     vols = total_bids + total_asks
     vols = pd.DataFrame(vols, columns=[f"vols_{max_depth}"])
     vols = vols.reset_index()
-    vols["index"] = vols["index"] + 1
+    if shift_state:
+        vols["index"] = vols["index"] + 1
     vols = vols.rename(columns={"index": "tick_time"})
     return vols
 
 
 ##################L2 Enrich
-def get_total_posted_volume(data, max_depth=None):
+def get_total_posted_volume(data, max_depth=None, shift_state=True):
     """
     return a df with the total posted qty between first level and i-th level
     """
@@ -148,12 +152,13 @@ def get_total_posted_volume(data, max_depth=None):
 
     df = df.drop(0, axis=1)
     df = df.reset_index()
-    df["index"] = df["index"] + 1
+    if shift_state:
+        df["index"] = df["index"] + 1
     df = df.rename(columns={"index": "tick_time"})
     return df
 
 
-def get_level_density(data, max_depth=None):
+def get_level_density(data, max_depth=None, shift_state=True):
     """
     return a df with the total posted qty between first level and i-th level divided by total qty on the side
     """
@@ -171,12 +176,13 @@ def get_level_density(data, max_depth=None):
 
     df = df.drop(0, axis=1)
     df = df.reset_index()
-    df["index"] = df["index"] + 1
+    if shift_state:
+        df["index"] = df["index"] + 1
     df = df.rename(columns={"index": "tick_time"})
     return df
 
 
-def get_imbalance_df(data, max_depth=None):
+def get_imbalance_df(data, max_depth=None, shift_state=True):
     """
     return a df with the imbalance considering each level between first level and the i-th level
     imbalance defined as bid_qty/(ask_qty+bid_quantity)
@@ -196,15 +202,15 @@ def get_imbalance_df(data, max_depth=None):
 
     df = df.drop(0, axis=1)
     df = df.reset_index()
-
-    df["index"] = df["index"] + 1
+    if shift_state:
+        df["index"] = df["index"] + 1
     df = df.rename(columns={"index": "tick_time"})
     return df
 
 
-def enrich_vols(stream, data, max_depth=None):
+def enrich_vols(stream, data, max_depth=None, shift_state=True):
     stream = stream.copy()
-    vols = get_volume_depth(data, max_depth)
+    vols = get_volume_depth(data, max_depth, shift_state=shift_state)
     ##
     stream = stream.merge(
         vols,
@@ -214,9 +220,9 @@ def enrich_vols(stream, data, max_depth=None):
     return stream
 
 
-def enrich_imbalance(stream, data, max_depth=None):
+def enrich_imbalance(stream, data, max_depth=None, shift_state=True):
     stream = stream.copy()
-    imbalances = get_imbalance(data, max_depth)
+    imbalances = get_imbalance(data, max_depth, shift_state=shift_state)
     ##
     stream = stream.merge(
         imbalances,

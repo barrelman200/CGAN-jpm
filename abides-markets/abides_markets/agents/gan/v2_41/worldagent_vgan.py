@@ -211,24 +211,23 @@ class GANWorldAgent(BaseWorldAgent):
         lookback_df = gan_utils.normalize_input_data(
             lookback_df, train=False, scalers=self.scalers, featureset=self.feature_set
         )
-        lookback_df = lookback_df.fillna(0)
         lookback_df["TYPE"] = lookback_df["TYPE"].astype(int)
 
         # Be sure the lookback is discrete, and fill possibly missing snapshots
-        sec_approx = gan_utils.TIME_SCALER
+        sec_approx = gan_utils.TIME_SCALER           
         lookback_df["discrete_time"] = (
             sec_approx * ((lookback_df["timestamp"] / 1e9) // sec_approx)
         ).astype(int)
         lookback_df = lookback_df.drop_duplicates(subset=["discrete_time"], keep="last")
         lookback_df = lookback_df.set_index("discrete_time")
+        cur_discrete_time = int(sec_approx * ((self.current_time / 1e9) // sec_approx)) 
         new_index = list(
-            range(lookback_df.index[0], lookback_df.index[-1] + 1, sec_approx)
+            range(lookback_df.index[0], cur_discrete_time + 1, sec_approx)
         )
         lookback_df = lookback_df.reindex(new_index).fillna(method="ffill")
         lookback_df = lookback_df[-self.lookback_window :][
             self.feature_set.all_features()
         ]
-
         # Run the model
         gan_input = torch.FloatTensor(lookback_df.values).unsqueeze(0)
         y_hat = self.model((gan_input, None, None, 1)).detach().numpy()[0][0]
@@ -369,11 +368,11 @@ class GANWorldAgent(BaseWorldAgent):
             history_data,
             gan_utils.RAWDataLoader.DURATIONS_WINDOW_RETURN,
             gan_utils.RAWDataLoader.IMBALANCE_DEPTHS,
+            shift_state=False,
         )[0]
-
         # fill history queue with only limit and market orders
         lookback_df = lookback_df[lookback_df["TYPE"].isin(gan_utils.ACCEPTED_ORDERS)]
-
+    
         lookback_df = lookback_df.rename(
             columns={"l1_best_bid": "best_bid", "l1_best_ask": "best_ask"}
         )
@@ -391,14 +390,8 @@ class GANWorldAgent(BaseWorldAgent):
 
         # current discrete time step
         self.current_discrete_time = lookback_df.index[-1]
-        new_index = list(
-            range(lookback_df.index[0], lookback_df.index[-1] + 1, sec_approx)
-        )
-        lookback_df = lookback_df.reindex(new_index).fillna(method="ffill")
-        lookback_df["discrete_time"] = lookback_df.index
-
-        # keep only lookback window now
-        lookback_df = lookback_df[-self.lookback_window :]
+        # keep only the last 5 raw snapshots
+        lookback_df = lookback_df[-self.lookback_window:]
 
         # save the raw values into the look back queue
         self.lookback_raw_state.extend(lookback_df[self.semantic_features].values)

@@ -24,14 +24,18 @@ def apply_dict(d, func, *kargs, **kvargs):
 
 
 def sub_imbalance_analysis_stream(
-    stream, data, durations_window_return, imbalance_depths
+    stream, data, durations_window_return, imbalance_depths, shift_state=True
 ):
-    """add imbalance features to the input stream"""
+    """add imbalance features to the input stream
+
+    if shift_state: the state in the orderbook is shifted by one.
+    In the row we will have order at time n and the state at time n-1, such that the order at time n is predicted by the state at time n-1
+    """
     for imb_depth in imbalance_depths:
-        stream = enrich_imbalance(stream, data, max_depth=imb_depth)
-        stream = enrich_vols(stream, data, max_depth=imb_depth)
+        stream = enrich_imbalance(stream, data, max_depth=imb_depth, shift_state=shift_state)
+        stream = enrich_vols(stream, data, max_depth=imb_depth, shift_state=shift_state)
     for T in durations_window_return:
-        stream = enrich_return_window(stream, data, window_duration=T)
+        stream = enrich_return_window(stream, data, window_duration=T, shift_state=shift_state)
     for T in durations_window_return:
         stream = enrich_pct_buy_exec_window(stream, window_duration=T)
     return stream
@@ -96,6 +100,7 @@ def compute_tick_based_exec_imbalance(
         stream[f"qty_exec_imbalance_last_{exec_horizon}"] = stream[
             f"qnt_bids_{exec_horizon}"
         ] / (stream[f"qnt_bids_{exec_horizon}"] + stream[f"qnt_ask_{exec_horizon}"])
+        stream[f"qty_exec_imbalance_last_{exec_horizon}"].fillna(0.5)
 
     return stream
 
@@ -106,22 +111,26 @@ def limit_price_depth_and_imbalance(
     imbalance_depths: List[int],
     accepted_types: List[str] = ["ADD_LIMIT_ORDER", "MARKET_ORDER"],
     exec_horizons: List[int] = [256, 128, 64],
+    shift_state: bool = True,
 ):
     """
     add spread and bid- ask- near and far touch,
     then convert price to depth
+
+    if shift_state: the state in the orderbook is shifted by one.
+    In the row we will have order at time n and the state at time n-1, such that the order at time n is predicted by the state at time n-1
     """
     # enrich delete
     data["stream"]["stream_df"] = utils.enrich_cancellations_orig(
         data["stream"]["stream_df"]
     )
     # enrich l1 data
-    stream = stream_enrich_l1(data)
+    stream = stream_enrich_l1(data, shift_state=shift_state)
     # enrich replace
     stream = utils.enrich_replace_orig(stream)
     # add imbalance
     stream = sub_imbalance_analysis_stream(
-        stream, data, durations_window_return, imbalance_depths
+        stream, data, durations_window_return, imbalance_depths, shift_state=shift_state
     )
     # add limit price
     stream = sub_limit_price_depth(stream, accepted_types)

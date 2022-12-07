@@ -25,7 +25,7 @@ PARSED_L3_COLUMNS = [
     "printable",
 ]
 LOB_MSG_COLUMNS = ["Time", "Type", "ID", "SIZE", "Price", "Direction", "Ukwn"]
-LOB_LEVEL = 10
+LOB_LEVEL = 10 # NOTE: increase the lob levels to have a more realistic market replay. In lobster we have messages up to that level.
 MGS_LOB_FILE = "{}_{}_34200000_57600000_message_" + str(LOB_LEVEL) + ".csv"
 ORBK_FILE = "{}_{}_34200000_57600000_orderbook_" + str(LOB_LEVEL) + ".csv"
 
@@ -71,11 +71,11 @@ def lobster_to_replay_data_format(ticker, msg, orderbook, date):
     msg_lob_data = msg.copy()
     msg_lob_data.reset_index(drop=True, inplace=True)
     # fix hidden execution ID
+    # CHECK: to remove in case 
     count = -1
     for i, r in msg_lob_data[msg_lob_data["ID"] == 0].iterrows():
         msg_lob_data.at[i, "ID"] = count
         count -= 1
-
 
     # convert time stamp to nanoseconds
     msg_lob_data["timestamp"] = (msg_lob_data["Time"] * 1e9).astype(
@@ -89,9 +89,12 @@ def lobster_to_replay_data_format(ticker, msg, orderbook, date):
     msg_lob_data.loc[msg_lob_data["Type"] == 2, "TYPE"] = "CANCEL_PARTIAL_ORDER"
     msg_lob_data.loc[msg_lob_data["Type"] == 3, "TYPE"] = "CANCEL_FULL_ORDER"
     msg_lob_data.loc[msg_lob_data["Type"] == 4, "TYPE"] = "MARKET_ORDER"
-    msg_lob_data.loc[msg_lob_data["Type"] == 5, "TYPE"] = "MARKET_ORDER"
+    # removing volume from book! (remove) 
+    # msg_lob_data.loc[msg_lob_data["Type"] == 5, "TYPE"] = "MARKET_ORDER"   
+    # 5: Execution of a hidden limit order
+    
     msg_lob_data = msg_lob_data[
-        msg_lob_data["Type"].isin([4, 5, 1, 3, 2])
+        msg_lob_data["Type"].isin([4, 1, 3, 2]) # remove 5 as hidden orders should not be considered here
     ]  # avoid cross-trade and halt indicator for now
     # reference ID
     msg_lob_data["ORDER_ID"] = msg_lob_data["ID"]
