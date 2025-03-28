@@ -31,3 +31,6 @@ tmp/
 wandb/
 build/
 dist/
+model_*.ckpt
+results_*.csv
+trained_models/*

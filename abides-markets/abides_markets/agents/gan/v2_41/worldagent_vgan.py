@@ -47,7 +47,7 @@ ganmodels.abides_test = True
 MODEL_FEATURES = gan_utils.FeatureSet.NEW_SET
 
 # default models/scaler path for each ticker
-TICKERS_TO_EPOCH = {"GOOG": -1, "AINV": -1}
+TICKERS_TO_EPOCH = {"GOOG": -1, "AVXL": -1, "INTC":-1}
 MODEL_INFO = {
     "LOOKBACK_WINDOW": None,
     "MODEL_PATH": None,

@@ -46,6 +46,15 @@ def test_and_report(
             + str(args.dates)
             + "_v2_41/",
         }
+
+        worldagent_vgan.TICKERS_TO_EPOCH={
+            "INTC": 39,
+            # "AFIN": 12,
+            # "AINV": 9,
+            # "ADAP": 6,
+            # "CNR": 21,
+            # "AC":80
+        }
     else:
         raise ValueError("Unknown world agent version: {}".format(world_agent_version))
 
@@ -88,34 +97,29 @@ def test_and_report(
     if stylized:
         # create a report for the best epoch (e.g., 10 for AVXL stock to reproduce similar paper results.)
         # full reproducibility is not possible due to different architectures and randomicity of libraries.
-        end_time = "15:15:00"
+        end_time = "15:30:00"
         # put here the best epochs to test for each stock
         TICKERS_TO_EPOCH = {
-            "AVXL": 10,
-            "AFIN": 12,
-            "AINV": 9,
-            "ADAP": 6,
-            "CNR": 21,
+            "INTC": 39,
+            # "AFIN": 12,
+            # "AINV": 9,
+            # "ADAP": 6,
+            # "CNR": 21,
+            # "AC":80
         }
+        
         epoch = TICKERS_TO_EPOCH[ticker]
-
-        # seed can be random
-        dates_and_seeds = [
-            ("20210119", 476),
-            ("20210111", 334),
-            ("20210120", 271),
-            ("20210106", 111),
-            ("20210115", 384),
-            ("20210122", 199),
-            ("20210104", 139),
-            ("20210113", 394),
-            ("20210108", 347),
-            ("20210121", 1),
-            ("20210112", 309),
-            ("20210107", 208),
-            ("20210105", 55),
-            ("20210114", 490),
-        ]
+        dates=config.AVAILABLE_DATES
+        for x in config.TRAINING_DATES:
+            dates.remove(x)
+        seeds = [394]*len(dates)
+        print(dates,seeds)
+        dates_and_seeds = list(zip(dates,seeds)) #[(dates[0], seeds[0])]
+  
+        gan_model_epochs = [epoch]
+        print(dates_and_seeds,
+            world_agent_version,
+            gan_model_epochs)
 
         gsd.generate_synthetic_data(
             dates_and_seeds,
@@ -139,7 +143,7 @@ def test_and_report(
 
 if __name__ == "__main__":
     world_agent_version = "gan-v2_41"
-    ticker = "AINV"
+    ticker = "INTC"
 
     if world_agent_version == "gan-v2_41":
         from abides_markets.agents.gan.v2_41 import gan_utils, ganmodels
@@ -162,7 +166,7 @@ if __name__ == "__main__":
         batch_size=64,
         log_dir=config.MODELS_PATH + "log/",
         epochs=40,
-        lookback_window=5,  # default is 100
+        lookback_window=100,  # default is 100
         # features to use
         featureset=gan_utils.FeatureSet.NEW_SET,
     )
@@ -177,6 +181,6 @@ if __name__ == "__main__":
         test_and_report(training_args, world_agent_version, model_search=True)
     elif sys.argv[1] == "stylized":
         print("TEST")
-        test_and_report(training_args, world_agent_version, stylized=True)
+        test_and_report(training_args, world_agent_version, stylized=True,num_cpus=8)
     else:
         print("Unknown command:", sys.argv[1])

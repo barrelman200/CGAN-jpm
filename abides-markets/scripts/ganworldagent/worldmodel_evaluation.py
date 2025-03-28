@@ -1228,6 +1228,68 @@ def diversity(
     tex.compile_tex(report_dir_raw + filename, output_directory=report_dir_raw)
     extract_pdf(report_dir_raw, report_dir, filename.replace(".tex", ".pdf"))
 
+def load_real_and_gen(
+    dates_and_seeds,
+    worldagent_version,
+    start_time="09:30:00",
+    end_time="15:15:00",
+    gan_model_epoch=None,
+    real_path: str = None,
+    synthetic_path: str = None,
+    ticker:str = None,
+):
+    """single_seed_for_day : avoid to use multiple synthetic data for the same day"""
+    ### setup of font
+    config.setup_font(plt)
+    if ticker is None:
+        ticker = config.TICKER
+
+    dates_and_seeds = make_unique_dates_and_seeds(dates_and_seeds)
+
+    if synthetic_path is None:
+        synthetic_path = config.SYNTHETIC_DATA_PATH + worldagent_version
+
+    if real_path is None: 
+        real_path = config.L3_DATA_PATH
+    input_dates = set([x[0] for x in dates_and_seeds])
+    dates = [
+        x
+        for x in os.listdir(real_path)
+        if os.path.exists(real_path + f"{x}/{ticker}.pickle")
+    ]
+    print("dates: ", dates)
+    assert (
+        len(set(input_dates) - set(dates)) == 0
+    ), "Some generated dates are not in the historical ones"
+    dates = input_dates
+
+    data_dict_real = {}
+    for d in dates:
+        with open(real_path + f"{d}/{ticker}.pickle", "rb") as handle:
+            result_dict = pickle.load(handle)
+            data_dict_real[d] = result_dict["data"]
+
+    for k, v in data_dict_real.items():
+        data_dict_real[k] = restrict_data_mkt_hours(v, start_time, end_time)
+
+    ##### processing synthetic data #####
+    data_dict_synthetic = {}
+
+    for d, s in dates_and_seeds:
+        with open(
+            f"{synthetic_path}/{ticker}/{d}_seed{s}_{gan_model_epoch}.pickle", "rb"
+        ) as handle:
+            result_dict = pickle.load(handle)
+            data_dict_synthetic[d] = result_dict["data"]
+
+    for k, v in data_dict_synthetic.items():
+        data_dict_synthetic[k] = restrict_data_mkt_hours(v, start_time, end_time)
+
+    return data_dict_real, data_dict_synthetic
+
+
+
+
 
 ####################################
 if __name__ == "__main__":
@@ -1351,3 +1413,4 @@ if __name__ == "__main__":
             gan_model_epoch=gan_model_epoch,
             perturbation_pct_sizes=perturbation_pct_sizes,
         )
+

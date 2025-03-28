@@ -9,9 +9,10 @@ import matplotlib.pyplot as plt
 
 from tqdm import tqdm
 
-from abides_core.utils import datetime_str_to_ns
+from abides_core.utils import datetime_str_to_ns,str_to_ns
 from scripts.ganworldagent.worldmodel_evaluation import *
 from scripts.ganworldagent import config
+from typing import Tuple, Dict
 
 PARSED_L3_COLUMNS = [
     "timestamp",
@@ -76,7 +77,6 @@ def lobster_to_replay_data_format(ticker, msg, orderbook, date):
     for i, r in msg_lob_data[msg_lob_data["ID"] == 0].iterrows():
         msg_lob_data.at[i, "ID"] = count
         count -= 1
-
     # convert time stamp to nanoseconds
     msg_lob_data["timestamp"] = (msg_lob_data["Time"] * 1e9).astype(
         int
@@ -144,7 +144,6 @@ def lobster_to_replay_data_format(ticker, msg, orderbook, date):
     stream_list = [
         g.to_dict(orient="records") for k, g in stream_df.groupby("timestamp")
     ]
-
     data["stream"] = {"stream": stream_list, "stream_df": stream_df, "excluded_ids": []}
 
     ### focus on ORDERBOOK now
@@ -207,15 +206,16 @@ def convert_and_test_stocks(
 ):
     """load, convert, save and test the lobster data to our format."""
     for ticker, date in tqdm(zip(tickers * len(dates), dates)):
-        lob_path = lobster_data_path + ticker + "/"
+        lob_path = lobster_data_path
 
         datetime = pd.to_datetime(date, format="%Y%m%d")
         lob_date_format = datetime.strftime("%Y-%m-%d")
         ## load message and orderbook data
         msg, orb = load_lob_data(ticker, lob_date_format, lob_path)
+
         # convert the lob data to our l3 format
         out_data = lobster_to_replay_data_format(ticker, msg, orb, date)
-
+        print(out_data)
         ## save in a pickle format
         outfile = save_path + f"{date}/"
         os.makedirs(outfile, exist_ok=True)
@@ -230,6 +230,157 @@ def convert_and_test_stocks(
         if final_test:
             test_lobster_data(outfile)
 
+def replay_to_lobster(data,
+                      date,
+                      save_csv :bool =False,
+                      save_path='',
+                      save_name='/STOCK_YEAR-MO-DY_TIMESTART_TIMEEND',
+                      save_levels=10,
+                      ticksize=100,
+                      ticker=None,
+                      datatype='real') -> Tuple[pd.DataFrame, pd.DataFrame]:
+    
+
+    if ticker is not None:
+        save_name=f'/{str(ticker)}_{date[0:4]}-{date[4:6]}-{date[6:8]}_34200000_57600000_{datatype}'
+
+    ### Convert L2 to Lobster orderbook ###
+    originalL3: pd.DataFrame=data[date]['original_L3']
+    L2: Dict = data[date]["L2"]
+
+    bids=L2['bids'].reshape(L2['bids'].shape[0],-1)
+    asks=L2['asks'].reshape(L2['asks'].shape[0],-1)
+    book = np.empty((bids.shape[0],bids.shape[1]+asks.shape[1]), dtype=bids.dtype)
+    book[:,0::4] = asks[:,0::2]*ticksize
+    book[:,1::4] = asks[:,1::2]
+    book[:,2::4] = bids[:,0::2]*ticksize
+    book[:,3::4] = bids[:,1::2]
+    book=pd.DataFrame(book)
+    book=book.iloc[:,0:(4*save_levels)]
+
+    ### Convert L3 to messages ###
+
+    msgs=pd.DataFrame(columns=['time','type','order_id','quantity','price','direction'])
+    if datatype == 'real':
+        msgs['time']=((originalL3['timestamp']-datetime_str_to_ns(date))/1e9).astype(str)
+    else:
+        msgs['time']=(originalL3['timestamp']/1e9).astype(str)
+
+    msgs['type']=originalL3['TYPE'].replace({'ADD_LIMIT_ORDER' : 1,
+                                             'CANCEL_PARTIAL_ORDER':2,
+                                             'CANCEL_FULL_ORDER':3,
+                                             'MARKET_ORDER':4,
+                                             'EXECUTE':4}).astype("Int64")
+    
+
+    if datatype != 'real':
+        ticksize=1
+
+
+    msgs['order_id']=originalL3['ORDER_ID'].astype("Int64")
+    msgs['price']=(originalL3['PRICE']*ticksize).astype("Int64")
+    msgs['direction']=originalL3['BUY_SELL_FLAG'].replace({Side.BID : 1, Side.ASK : -1}).astype("Int64")
+
+    msgs['quantity']=originalL3['SIZE'].astype("Int64")
+
+    new_ids = msgs[msgs['type'] == 1]['order_id'].unique()
+    if datatype == 'real':
+        delete_ids=msgs[(msgs['type']== 3)]['order_id']
+        fn=lambda x : x.iloc[:2][['quantity','direction']].iloc[0]
+        na_cols=['quantity','direction']
+    else:
+        delete_ids=msgs[(msgs['type']== 3) | (msgs['type']== 4)]['order_id']
+        fn=lambda x : x.iloc[:2][['quantity','direction','price']].iloc[0]
+        na_cols=['quantity','direction','price']
+
+    intersting_orders=msgs[msgs['order_id'].isin(delete_ids)]
+    intersting_orders=intersting_orders[intersting_orders['order_id'].isin(new_ids)]
+    
+
+    out=intersting_orders.groupby('order_id',sort=False).apply(
+        fn
+    )
+    msgs=msgs.join(out,on='order_id',rsuffix='_copied')
+
+    # smallidx=test['order_id'].isin([406124093,405861097])
+
+    # print(test[smallidx])
+
+    for colmn in na_cols:
+        msgs[colmn]=msgs[colmn].fillna(msgs[colmn+'_copied'])
+        print(msgs.columns)
+        msgs.drop([colmn+"_copied"],inplace=True,axis=1)
+        msgs[colmn]=msgs[colmn].fillna(-33)
+    # print(test[smallidx])
+    if save_csv:
+        book.to_csv(path_or_buf=save_path+save_name+'_orderbook_'+str(save_levels)+'.csv',header=False,index=False,na_rep='null')
+        msgs.to_csv(path_or_buf=save_path+save_name+'_message_'+str(save_levels)+'.csv',header=False,index=False,na_rep='null')
+    return msgs,book
+
+
+def load_post(date,
+            load_path='',
+            load_name=None,
+            ticker=None,
+            datatype='real',
+            save_levels=10):
+    if load_name is None:
+        load_name=f'/{str(ticker)}_{date[0:4]}-{date[4:6]}-{date[6:8]}_34200000_57600000_{datatype}'
+    
+
+    cols = list(
+    itertools.chain(
+        *[
+            [f"pask_{i}", f"vask_{i}", f"pbid_{i}", f"vbid_{i}"]
+            for i in range(save_levels)
+        ]
+    )
+    )
+    msgs=pd.read_csv(load_path+load_name+'_message_'+str(save_levels)+'.csv',names=['time','type','order_id','quantity','price','direction','broker_id'])
+    book=pd.read_csv(load_path+load_name+'_orderbook_'+str(save_levels)+'.csv',names=cols)
+
+    return msgs,book
+
+
+def slice_data(gen :Tuple[pd.DataFrame,pd.DataFrame],
+               real :Tuple[pd.DataFrame,pd.DataFrame],
+               date,
+               start_intervals_s=60,
+               save_dir='',
+               n_msgs=500,
+               ticker='NONE',
+               start_time_eval="10:00:00", #should coincide with beginning of GAN as opposed to MR.  
+               save_levels=10
+               ):
+    
+
+    msgs_g,book_g=gen
+    msgs_r,book_r=real
+
+    max_time=int(min(msgs_g['time'].max(),msgs_r['time'].max()))
+    
+    sequences=[]
+    for i,t in enumerate(range(int(str_to_ns(start_time_eval)/1e9),max_time+1,start_intervals_s)) :
+        print(t)
+        gen_m=msgs_g[msgs_g['time'].astype("Float64")>float(t)]
+        real_m=msgs_r[msgs_r['time'].astype("Float64")>float(t)]
+        offset=random.randint(0,500)
+        gen_m=gen_m.iloc[offset:500+offset]
+        real_m=real_m.iloc[offset:500+offset]
+
+        gen_b=book_g.loc[gen_m.index]
+        real_b=book_r.loc[real_m.index]
+        gen_m.to_csv(save_dir+f"/data_gen/{str(ticker)}_{date[0:4]}-{date[4:6]}-{date[6:8]}_{t}_????_gen_"+'_message_'+"real_id_"+str(i)+"_gen_id_99"+'.csv',
+                     header=False,index=False)
+        gen_b.to_csv(save_dir+f"/data_gen/{str(ticker)}_{date[0:4]}-{date[4:6]}-{date[6:8]}_{t}_????_gen_"+'_orderbook_'+"real_id_"+str(i)+"_gen_id_99"+'.csv',
+                     header=False,index=False)
+        real_m.to_csv(save_dir+f"/data_real/{str(ticker)}_{date[0:4]}-{date[4:6]}-{date[6:8]}_{t}_????_eval_{i}"+'_message_'+"real_id_"+str(i)+'.csv',
+                     header=False,index=False)
+        real_b.to_csv(save_dir+f"/data_real/{str(ticker)}_{date[0:4]}-{date[4:6]}-{date[6:8]}_{t}_????_eval_{i}"+'_orderbook_'+"real_id_"+str(i)+'.csv',
+                     header=False,index=False)
+    
+    
+    return 
 
 if __name__ == "__main__":
     """Convert all the lobster data to our format"""
